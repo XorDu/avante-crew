@@ -24,8 +24,8 @@
 .intro-stage.is-sailing-ahead {
   pointer-events: none;
   cursor: default;
-  /* Hold dark sea firmly while ship powers upward, then lift smoothly like silk into dashboard */
-  animation: introSeaLiftFade 1.84s cubic-bezier(0.62, 0.04, 0.24, 1) forwards;
+  /* Hold dark sea firmly for 2.55s while ENTIRE colossal ship passes (bow -> holds -> cranes -> white bridge -> funnel -> stern!), then glide smoothly into dashboard */
+  animation: introSeaLiftFade 3.24s cubic-bezier(0.62, 0.04, 0.24, 1) forwards;
 }
 
 @keyframes introSeaLiftFade {
@@ -33,11 +33,11 @@
     transform: translate3d(0, 0, 0);
     opacity: 1;
   }
-  42% {
+  79% {
     transform: translate3d(0, 0, 0);
     opacity: 1;
   }
-  92% {
+  97% {
     transform: translate3d(0, -100%, 0);
     opacity: 0.96;
   }
@@ -98,7 +98,7 @@ html.avante-skip-intro #app-shell[hidden] {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 70% at 66% 50%, rgba(16, 42, 66, 0.65), rgba(7, 19, 34, 0.96)),
+    radial-gradient(ellipse 68% 68% at 50% 48%, rgba(16, 42, 66, 0.58), rgba(7, 19, 34, 0.96)),
     url('../assets/media/ocean-deep-tile.jpg') center / 640px 640px repeat;
   opacity: 0.95;
 }
@@ -148,8 +148,8 @@ html.avante-skip-intro #app-shell[hidden] {
 }
 
 .vessel-shadow {
-  transform: translate3d(-9px, 11px, 0) scale(1.015);
-  filter: brightness(0) blur(10px);
+  transform: translate3d(-12px, 14px, 0) scale(1.012);
+  filter: brightness(0) blur(14px);
   opacity: 0.44;
   z-index: 1;
 }
@@ -157,11 +157,11 @@ html.avante-skip-intro #app-shell[hidden] {
 .vessel-hull {
   position: relative;
   z-index: 2;
-  filter: drop-shadow(0 6px 14px rgba(4, 12, 24, 0.55));
+  filter: drop-shadow(0 8px 18px rgba(4, 12, 24, 0.60));
 }
 
 /* ----------------------------------------------------------------
-   DIRECTIONAL EDITORIAL SCRIM (Protects text on left, leaves ship 100% pure!)
+   DIRECTIONAL EDITORIAL SCRIM (Protects bottom-left text, leaves centered colossal bow 100% pure!)
    ---------------------------------------------------------------- */
 .intro-scrim {
   position: absolute;
@@ -169,23 +169,24 @@ html.avante-skip-intro #app-shell[hidden] {
   z-index: 3;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(5, 13, 24, 0.86) 0%, rgba(5, 13, 24, 0.56) 34%, rgba(5, 13, 24, 0.10) 56%, rgba(5, 13, 24, 0.04) 100%),
-    linear-gradient(180deg, rgba(5, 13, 24, 0.62) 0%, transparent 18%, transparent 82%, rgba(5, 13, 24, 0.72) 100%);
+    radial-gradient(ellipse 46% 58% at 14% 86%, rgba(5, 13, 24, 0.88) 0%, rgba(5, 13, 24, 0.56) 54%, transparent 100%),
+    linear-gradient(90deg, rgba(5, 13, 24, 0.72) 0%, rgba(5, 13, 24, 0.32) 24%, transparent 42%),
+    linear-gradient(180deg, rgba(5, 13, 24, 0.64) 0%, transparent 18%, transparent 80%, rgba(5, 13, 24, 0.76) 100%);
   transition: opacity 0.45s ease;
 }
 
-/* Atmospheric Sea-Mist Horizon Veil (melts dark ocean cleanly into architectural daylight!) */
+/* Atmospheric Sea-Mist Horizon Veil (melts dark ocean cleanly into architectural daylight as stern clears!) */
 .intro-horizon-mist {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 120px;
+  height: 165px;
   z-index: 6;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(247, 248, 250, 0) 0%, rgba(235, 242, 248, 0.48) 64%, var(--bg-abyss, #F7F8FA) 100%);
+  background: linear-gradient(180deg, rgba(247, 248, 250, 0) 0%, rgba(235, 242, 248, 0.52) 64%, var(--bg-abyss, #F7F8FA) 100%);
   opacity: 0;
-  transition: opacity 0.55s ease 0.25s;
+  transition: opacity 0.55s ease 2.28s;
 }
 
 .intro-stage.is-sailing-ahead .intro-horizon-mist {
@@ -324,30 +325,29 @@ html.avante-skip-intro #app-shell[hidden] {
 }
 
 /* ----------------------------------------------------------------
-   ASYMMETRIC LEFT EDITORIAL BLOCK (Desktop: leaves right 65% ship 100% pure!)
+   BOTTOM-LEFT EDITORIAL BLOCK (Desktop: leaves colossal centered bow 100% unobstructed!)
    ---------------------------------------------------------------- */
 .intro-centerpiece {
   position: absolute;
-  left: 48px;
-  top: 50%;
-  transform: translateY(-46%);
+  left: 40px;
+  bottom: 66px;
   z-index: 5;
-  max-width: 520px;
+  max-width: 405px;
   text-align: left;
 }
 
 .intro-kicker {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(207, 234, 244, 0.84);
-  margin-bottom: 12px;
+  color: rgba(207, 234, 244, 0.86);
+  margin-bottom: 10px;
 }
 
 .intro-title {
   font-family: var(--font-editorial);
-  font-size: clamp(2.85rem, 5.2vw, 4.45rem);
+  font-size: clamp(2.35rem, 3.55vw, 3.40rem);
   font-weight: 400;
   line-height: 1.01;
   letter-spacing: -0.02em;
@@ -373,11 +373,11 @@ html.avante-skip-intro #app-shell[hidden] {
 }
 
 .intro-subtitle {
-  margin-top: 14px;
-  font-size: 15px;
-  line-height: 1.54;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.52;
   color: rgba(241, 245, 249, 0.86);
-  max-width: 450px;
+  max-width: 380px;
 }
 
 .intro-cta-row {
@@ -385,8 +385,8 @@ html.avante-skip-intro #app-shell[hidden] {
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
-  gap: 12px;
-  margin-top: 26px;
+  gap: 10px;
+  margin-top: 20px;
 }
 
 .btn-intro-primary {
@@ -436,7 +436,7 @@ html.avante-skip-intro #app-shell[hidden] {
 
 /* Minimalist Tactile Swipe-Up / Click Cue */
 .intro-sail-cue {
-  margin-top: 26px;
+  margin-top: 16px;
   display: inline-flex;
   align-items: center;
   gap: 11px;
@@ -572,45 +572,45 @@ html.avante-skip-intro #app-shell[hidden] {
 .intro-stage.is-revealed .intro-hud-top {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.04s, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.04s;
 }
 
 .intro-stage.is-revealed .intro-kicker {
   opacity: 1;
   transform: translateY(0);
   letter-spacing: 0.12em;
-  transition: opacity 0.55s ease 0.22s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.22s, letter-spacing 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+  transition: opacity 0.42s ease 0.10s, transform 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.10s, letter-spacing 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.10s;
 }
 
 .intro-stage.is-revealed .intro-word {
   opacity: 1;
   transform: translateY(0);
-  transition: transform 0.66s cubic-bezier(0.22, 1, 0.36, 1) calc(0.30s + var(--word-i, 0) * 0.068s),
-              opacity 0.5s ease calc(0.30s + var(--word-i, 0) * 0.068s);
+  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1) calc(0.14s + var(--word-i, 0) * 0.048s),
+              opacity 0.40s ease calc(0.14s + var(--word-i, 0) * 0.048s);
 }
 
 .intro-stage.is-revealed .intro-subtitle {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 0.74s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.74s;
+  transition: opacity 0.46s ease 0.36s, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.36s;
 }
 
 .intro-stage.is-revealed .intro-cta-row {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 0.90s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.90s;
+  transition: opacity 0.46s ease 0.46s, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.46s;
 }
 
 .intro-stage.is-revealed .intro-sail-cue {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 1.05s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.05s;
+  transition: opacity 0.46s ease 0.56s, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.56s;
 }
 
 .intro-stage.is-revealed .intro-hud-bottom {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 1.12s, transform 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.12s;
+  transition: opacity 0.46s ease 0.60s, transform 0.50s cubic-bezier(0.22, 1, 0.36, 1) 0.60s;
 }
 
 /* ================================================================

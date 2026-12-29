@@ -4,8 +4,8 @@ import { createNauticalAudio } from './intro/nauticalAudio.js';
 
 const INTRO_SEEN_KEY = 'avante_intro_seen';
 const INTRO_LOGO_SRC = './assets/media/avante-logo-intro.svg';
-const SAIL_TOTAL_MS = 1860;
-const SHELL_REVEAL_MS = 720;
+const SAIL_TOTAL_MS = 3260;
+const SHELL_REVEAL_MS = 2520;
 
 const SOUND_ON_SVG = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6"/><path d="M16.5 5a7 7 0 0 1 0 10"/></svg>`;
 const SOUND_OFF_SVG = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><line x1="14" y1="7.5" x2="18" y2="12.5"/><line x1="18" y1="7.5" x2="14" y2="12.5"/></svg>`;
