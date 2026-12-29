@@ -1,9 +1,9 @@
 // Pure Maritime Vessel Kinematics & State Machine for AVANTE Crew Intro
 // Zero auto-timer: 100% controlled by user click, swipe-up pull, wheel, or keyboard.
-// Models heavy merchant-vessel inertia: stern propeller cavitation surges FIRST,
-// then the complete bulk carrier accelerates smoothly northward (000° N) off screen.
+// Uses REAL WALL-CLOCK timing (performance.now()) during DEPARTING so the colossal ship pass
+// stays 100% lock-stepped with the ship horn audio & CSS horizon curtain on EVERY device FPS!
 
-const DEPART_DURATION_SEC = 1.85;
+const DEPART_DURATION_SEC = 2.95;
 
 function clamp(v, lo = 0, hi = 1) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -13,9 +13,8 @@ function easeOutCubic(x) {
   return 1 - Math.pow(1 - clamp(x), 3);
 }
 
-function easeInQuart(x) {
-  const c = clamp(x);
-  return c * c * c * c;
+function easeInOutSine(x) {
+  return -(Math.cos(Math.PI * clamp(x)) - 1) * 0.5;
 }
 
 function easeInOutCubic(x) {
@@ -23,25 +22,32 @@ function easeInOutCubic(x) {
   return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
 }
 
+function easeInQuad(x) {
+  const c = clamp(x);
+  return c * c;
+}
+
 export function createVesselPhysics() {
   let phase = 'IDLE'; // 'IDLE' | 'PULLING' | 'DEPARTING' | 'ARRIVED'
   let simTime = 0;
   let oceanOffsetY = 0;
 
-  let pullRatio = 0;       // elastic user swipe-up ratio [-0.12 .. 1.35]
+  let pullRatio = 0;
   let springActive = false;
 
+  let departStartMs = 0;
   let departElapsed = 0;
   let startAdvanceNorm = 0;
-  let startWash = 0.22;
+  let startWash = 0.36;
 
   function reset() {
     phase = 'IDLE';
     pullRatio = 0;
     springActive = false;
+    departStartMs = 0;
     departElapsed = 0;
     startAdvanceNorm = 0;
-    startWash = 0.22;
+    startWash = 0.36;
   }
 
   function setPull(ratio) {
@@ -61,17 +67,17 @@ export function createVesselPhysics() {
     }
   }
 
-  function triggerSail() {
+  function triggerSail(nowMs = performance.now()) {
     if (phase === 'DEPARTING' || phase === 'ARRIVED') return;
-    // C1 continuity: keep current forward pull nudge & stern cavitation intensity
-    startAdvanceNorm = Math.max(0, pullRatio) * 0.065;
-    startWash = clamp(0.22 + Math.max(0, pullRatio) * 0.58, 0.22, 0.85);
+    startAdvanceNorm = Math.max(0, pullRatio) * 0.048;
+    startWash = clamp(0.36 + Math.max(0, pullRatio) * 0.52, 0.36, 0.90);
     phase = 'DEPARTING';
     springActive = false;
+    departStartMs = nowMs;
     departElapsed = 0;
   }
 
-  function step(dtSec) {
+  function step(dtSec, nowMs = performance.now()) {
     const dt = Math.min(0.05, Math.max(0.001, dtSec));
     simTime += dt;
 
@@ -84,53 +90,57 @@ export function createVesselPhysics() {
     }
 
     let sailT = 0;
-    let advanceNorm = 0;      // Fraction of stage height moved UPWARD (0 -> ~1.22)
-    let propellerWash = 0.22; // 0..1 stern cavitation foam intensity
-    let wakeIntensity = 0.34; // 0..1 Kelvin V-wake brightness
-    let oceanSpeedMul = 1.0;  // 1.0x cruising -> 4.3x Full Ahead
+    let advanceNorm = 0;      // 0 (monumental bow dead-center) -> 1.0 (full ship + stern cleared top!)
+    let propellerWash = 0.36; // 0..1 stern cavitation foam intensity
+    let wakeIntensity = 0.58; // 0..1 bow-breaking surf & Kelvin wake intensity
+    let oceanSpeedMul = 1.0;  // 1.0x cruising -> 4.4x Full Ahead
     let scale = 1.0;
-    let knots = 12.4;
+    let knots = 12.6;
 
     if (phase === 'IDLE' || phase === 'PULLING') {
       const posPull = Math.max(0, pullRatio);
       const negPull = Math.min(0, pullRatio);
-      advanceNorm = posPull * 0.065 + negPull * 0.025;
-      propellerWash = clamp(0.22 + posPull * 0.62, 0.16, 0.92);
-      wakeIntensity = clamp(0.34 + posPull * 0.42, 0.28, 0.88);
+      advanceNorm = posPull * 0.048 + negPull * 0.014;
+      propellerWash = clamp(0.36 + posPull * 0.54, 0.24, 0.94);
+      wakeIntensity = clamp(0.58 + posPull * 0.36, 0.44, 0.96);
       oceanSpeedMul = 1.0 + posPull * 1.15;
-      scale = 1.0 + posPull * 0.022;
-      knots = 12.4 + posPull * 3.8 + Math.sin(simTime * 0.7) * 0.1;
+      scale = 1.0 + posPull * 0.016;
+      knots = 12.6 + posPull * 3.8 + Math.sin(simTime * 0.65) * 0.1;
     } else if (phase === 'DEPARTING' || phase === 'ARRIVED') {
-      departElapsed = Math.min(DEPART_DURATION_SEC, departElapsed + dt);
+      // Wall-clock synchronized elapsed time: ZERO drift vs audio or CSS curtain on any framerate!
+      departElapsed = departStartMs > 0
+        ? clamp((nowMs - departStartMs) * 0.001, 0, DEPART_DURATION_SEC)
+        : Math.min(DEPART_DURATION_SEC, departElapsed + dt);
       sailT = clamp(departElapsed / DEPART_DURATION_SEC);
 
-      // Propeller wash boils dramatically FIRST (0 -> 0.32s) while heavy hull builds headway!
-      const washRamp = easeOutCubic(sailT / 0.28);
+      const washRamp = easeOutCubic(sailT / 0.24);
       propellerWash = startWash + (1.0 - startWash) * washRamp;
-      wakeIntensity = clamp(0.38 + 0.62 * easeOutCubic(sailT / 0.45), 0, 1);
+      wakeIntensity = clamp(0.60 + 0.40 * easeOutCubic(sailT / 0.30), 0, 1);
 
-      // Merchant vessel heavy inertia: slow mighty breakaway (0..0.28) -> unstoppable Full Ahead glide upward!
-      const heavyCurve = 0.45 * easeInQuart(sailT) + 0.55 * easeInOutCubic(Math.max(0, (sailT - 0.08) / 0.92));
-      advanceNorm = startAdvanceNorm + (1.28 - startAdvanceNorm) * heavyCurve;
+      // Weighty yet authoritative full-ship pass:
+      // 0.00s: Massive bow dead-center
+      // 0.95s: Forecastle & Cargo Hold #1/#2 surging upward
+      // 1.55s: Cargo Holds #2/#3 & 2 giant deck cranes sweeping dead-center
+      // 2.15s: Tiered white bridge, twin orange lifeboats & AVANTE crimson funnel dead-center!
+      // 2.55s: Rounded stern & boiling white propeller cavitation wash sweeping upper-center!
+      // 2.95s: Stern cleanly exits top edge as sea-mist lifts into dashboard!
+      const heavyPass = 0.22 * easeInQuad(sailT) + 0.78 * easeInOutSine(sailT);
+      advanceNorm = startAdvanceNorm + (1.0 - startAdvanceNorm) * heavyPass;
 
-      // Water rushes rapidly aft underneath as ship accelerates
       oceanSpeedMul = 1.0 + 3.4 * easeInOutCubic(sailT);
-      // Slight graceful perspective shrink as vessel sails out toward top horizon
-      scale = 1.0 + 0.03 * Math.sin(Math.min(1, sailT * 2.2) * Math.PI) - 0.09 * easeInOutCubic(Math.max(0, (sailT - 0.35) / 0.65));
-      knots = 12.6 + 9.4 * easeOutCubic(sailT);
+      scale = 1.0 + 0.015 * Math.sin(sailT * Math.PI);
+      knots = 12.8 + 9.8 * easeOutCubic(sailT);
 
       if (sailT >= 1) {
         phase = 'ARRIVED';
       }
     }
 
-    // Monotonic integrated ocean travel (never jumps backward or stutters!)
-    oceanOffsetY += dt * 0.092 * oceanSpeedMul;
+    oceanOffsetY += dt * 0.095 * oceanSpeedMul;
 
-    // Gentle living sea roll & heave (dampens smoothly as speed builds)
     const speedNorm = clamp((oceanSpeedMul - 1.0) / 3.4);
-    const rollRad = 0.017 * Math.sin(simTime * 0.58 + 0.6) * (1.0 - 0.68 * speedNorm);
-    const heavePx = 2.4 * Math.sin(simTime * 0.88) * (1.0 - 0.65 * speedNorm);
+    const rollRad = 0.0092 * Math.sin(simTime * 0.48 + 0.6) * (1.0 - 0.72 * speedNorm);
+    const heavePx = 2.1 * Math.sin(simTime * 0.78) * (1.0 - 0.66 * speedNorm);
 
     return {
       phase,

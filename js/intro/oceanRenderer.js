@@ -1,10 +1,12 @@
-// Unified Full-Ship Living-Ocean Renderer (WebGL1 + Photorealistic Organic-Foam Canvas2D)
+// Unified Monumental Full-Ship Living-Ocean Renderer (WebGL1 + Organic-Foam Canvas2D)
 // Renders 3 synchronized layers in a single rAF tick:
 //   1. Seamless infinitely-scrolling photographic deep ocean (ocean-deep-tile.jpg)
-//   2. Organic lacy sea-foam Kelvin V-wake, bow whiskers & boiling stern propeller wash
-//      (ZERO geometric bars, ZERO airbrush blobs — real frothy maritime spray texture!)
-//   3. Razor-sharp complete Handymax bulk carrier (vessel-full-top.png) with water shadow,
-//      maritime roll/heave, interactive pull-to-sail response, and Full Ahead northward departure!
+//   2. Roaring organic lacy sea-foam bow-breaking surf, Kelvin wake & boiling stern propeller wash
+//      hugging the monumental flared steel bow (matching the visceral drama of ocean-bow-split.jpg!)
+//   3. Razor-sharp complete AVANTE dark-gunmetal merchant vessel (vessel-full-top.png):
+//      - IDLE: Colossal sharp bow & forecastle loom dead-center while the giant hull waits below
+//      - FULL AHEAD: Entire 4:1 colossal ship (bow -> forecastle -> 3 cargo holds & 2 cranes ->
+//        white bridge, orange lifeboats & crimson AVANTE funnel -> rounded stern) sails straight upward!
 
 import { createVesselPhysics } from './vesselPhysics.js';
 
@@ -69,7 +71,7 @@ float fbm(vec2 p) {
 void main() {
   float aspect = uStageRes.x / max(uStageRes.y, 1.0);
   vec2 worldUv = vec2(vUv.x * aspect, vUv.y);
-  float tileScale = aspect < 0.85 ? 1.55 : 1.18;
+  float tileScale = aspect < 0.85 ? 1.50 : 1.15;
 
   // Interactive cursor/touch water ripples
   vec2 rippleDisp = vec2(0.0);
@@ -94,7 +96,7 @@ void main() {
   }
 
   // Dual-layer seamless infinite ocean advection
-  vec2 uvPrimary = worldUv * tileScale - vec2(sin(uTime * 0.14) * 0.02, uOceanOffset) + rippleDisp;
+  vec2 uvPrimary = worldUv * tileScale - vec2(sin(uTime * 0.14) * 0.018, uOceanOffset) + rippleDisp;
   vec2 uvSwell = worldUv * (tileScale * 0.62) - vec2(-uTime * 0.012, uOceanOffset * 1.32 + 0.37) + rippleDisp * 0.6;
 
   vec3 colA = texture2D(uOcean, fract(uvPrimary)).rgb;
@@ -105,77 +107,96 @@ void main() {
   oceanCol *= (0.90 + swell * 0.22);
   oceanCol += vec3(0.74, 0.89, 1.0) * rippleGlint;
 
-  // Coordinates relative to vessel center
+  // Coordinates relative to monumental vessel center
   vec2 rel = vec2((vUv.x - uBoatPos.x) * aspect, vUv.y - uBoatPos.y);
-  float halfW = max(0.01, uBoatSize.x * aspect * 0.48);
-  float halfL = max(0.05, uBoatSize.y * 0.48);
+  float halfW = max(0.01, uBoatSize.x * aspect * 0.44);
+  float halfL = max(0.05, uBoatSize.y * 0.49);
   float absX = abs(rel.x);
   float distFromBow = rel.y + halfL;
   float distBehindStern = rel.y - halfL;
 
-  // 1. Soft directional water shadow cast toward port-aft
-  vec2 shRel = rel + vec2(halfW * 0.36, -halfW * 0.14);
-  float hullShapeX = abs(shRel.x) / max(0.005, halfW * (1.0 - 0.55 * pow(clamp(abs(shRel.y) / halfL, 0.0, 1.0), 3.2)));
-  float hullShapeY = abs(shRel.y) / (halfL * 1.01);
-  float shadowMask = (1.0 - smoothstep(0.86, 1.24, hullShapeX)) * (1.0 - smoothstep(0.92, 1.06, hullShapeY));
-  oceanCol *= (1.0 - shadowMask * 0.46);
+  // Exact flared bow-to-stern hull profile matching vessel-full-top.png
+  float bowFrac = clamp(distFromBow / max(0.05, halfL * 0.56), 0.0, 1.0);
+  float hullEdgeX = halfW * pow(smoothstep(0.0, 1.0, bowFrac), 0.72);
+  // Taper slightly at rounded transom stern (last 10% of length)
+  float sternFrac = clamp((halfL - rel.y) / max(0.05, halfL * 0.22), 0.0, 1.0);
+  hullEdgeX *= pow(smoothstep(0.0, 1.0, sternFrac), 0.45);
 
-  // 2. Organic lacy bow whiskers & feathered Kelvin wake (warped by multi-octave FBM!)
+  // 1. Soft directional water shadow cast toward port-aft
+  vec2 shRel = rel + vec2(halfW * 0.22, -halfW * 0.10);
+  float shDistBow = shRel.y + halfL;
+  float shBowFrac = clamp(shDistBow / max(0.05, halfL * 0.56), 0.0, 1.0);
+  float shHalf = halfW * pow(smoothstep(0.0, 1.0, shBowFrac), 0.72);
+  float shadowMask = (1.0 - smoothstep(0.86, 1.18, abs(shRel.x) / max(0.01, shHalf)))
+                   * smoothstep(-0.02, 0.05, shDistBow)
+                   * (1.0 - smoothstep(halfL * 0.96, halfL * 1.04, shRel.y));
+  oceanCol *= (1.0 - shadowMask * 0.42);
+
+  // 2. Dramatic roaring bow-breaking surf & billowing organic Kelvin wake (faithful to ocean-bow-split.jpg!)
   float foamTotal = 0.0;
   float fineSpray = 0.0;
-  if (distFromBow > -0.02) {
+  if (distFromBow > -0.04) {
     float aft = max(0.0, distFromBow);
-    // Domain-warp the wake boundary organically so it NEVER looks like straight lines!
-    float warp = (fbm(vec2(absX * 16.0, rel.y * 14.0 - uOceanOffset * 16.0)) - 0.5) * (0.022 + aft * 0.085);
-    float hullCurve = halfW * smoothstep(0.0, halfL * 0.32, aft);
-    float kelvinX = hullCurve * 0.90 + aft * 0.28 + warp;
-    float armWidth = 0.016 + aft * 0.095;
+    float warp = (fbm(vec2(absX * 13.0, rel.y * 11.0 - uOceanOffset * 15.0)) - 0.5) * (0.032 + aft * 0.085);
+    float lacy = fbm(vec2(absX * 26.0 - warp * 9.0, rel.y * 22.0 - uOceanOffset * 25.0));
+    float mist = vNoise(vec2(rel.x * 64.0, rel.y * 54.0 - uOceanOffset * 42.0));
+    float crestWave = 0.52 + 0.48 * sin(aft * 32.0 - uOceanOffset * 22.0 + lacy * 4.5);
+
+    // 2a. Intense turbulent bow-breaking collar flanking the sharp crimson prow (ocean-bow-split.jpg feel!)
+    float outsideHull = max(0.0, absX - hullEdgeX * 0.90);
+    float bowCollarBand = exp(-pow((outsideHull + warp * 0.55) / (0.055 + bowFrac * 0.145), 2.0))
+                        * smoothstep(-0.025, 0.045, distFromBow)
+                        * exp(-aft * (0.85 - uWakePower * 0.25));
+    float bowFroth = smoothstep(0.24, 0.78, lacy * 0.68 + mist * 0.40) * crestWave;
+    float turquoiseSub = bowCollarBand * smoothstep(0.18, 0.72, lacy) * 0.42;
+
+    // 2b. Wide billowing Kelvin foam arms radiating off the flared bow shoulders
+    float kelvinX = hullEdgeX * 0.96 + aft * 0.24 + warp * 1.15;
+    float armWidth = 0.032 + aft * 0.115;
     float armDist = abs(absX - kelvinX);
+    float armEnv = exp(-pow(armDist / max(0.016, armWidth), 2.0))
+                 * smoothstep(0.01, 0.08, aft)
+                 * exp(-aft * (1.20 - uWakePower * 0.42));
+    float armLacy = smoothstep(0.32, 0.80, lacy * 0.70 + mist * 0.36) * crestWave;
 
-    float lacy = fbm(vec2(absX * 36.0 - warp * 12.0, rel.y * 28.0 - uOceanOffset * 26.0));
-    float mist = vNoise(vec2(rel.x * 78.0, rel.y * 66.0 - uOceanOffset * 44.0));
-    float waveCrest = 0.55 + 0.45 * sin(aft * 44.0 - uOceanOffset * 24.0 + lacy * 4.2);
+    // 2c. Continuous hull-side white-water waterline foam along the cargo holds
+    float hullRub = exp(-pow(outsideHull / (0.024 + aft * 0.016), 2.0))
+                  * smoothstep(0.02, 0.08, aft)
+                  * (1.0 - smoothstep(halfL * 1.92, halfL * 2.08, aft));
+    float rubFoam = hullRub * smoothstep(0.28, 0.76, lacy * 0.62 + mist * 0.44) * (0.48 + uWakePower * 0.42);
 
-    float bowFade = smoothstep(-0.004, 0.042, distFromBow) * exp(-aft * (2.35 - uWakePower * 0.85));
-    float armEnv = exp(-pow(armDist / max(0.010, armWidth), 2.0)) * bowFade;
-    // Cellular lacy breakup: high-threshold foam veins + airy turquoise under-sheen
-    float lacyFoam = smoothstep(0.36, 0.82, lacy * 0.72 + mist * 0.36) * waveCrest;
-    float aeratedSheen = armEnv * lacy * 0.36;
-
-    // Hugging bow-cut spray right along the sharp steel bow flare
-    float sideHug = exp(-pow(max(0.0, absX - hullCurve * 0.95) / (0.015 + aft * 0.018), 2.0))
-                  * smoothstep(0.0, 0.025, aft)
-                  * (1.0 - smoothstep(halfL * 1.45, halfL * 2.05, aft));
-    float bowSplash = sideHug * smoothstep(0.28, 0.78, lacy * 0.65 + mist * 0.45) * (0.45 + uWakePower * 0.65);
-
-    foamTotal += armEnv * lacyFoam * (0.52 + uWakePower * 0.68) + aeratedSheen + bowSplash * 0.62;
-    fineSpray += armEnv * smoothstep(0.62, 0.92, mist) * 0.35;
+    foamTotal += bowCollarBand * bowFroth * (0.68 + uWakePower * 0.52)
+               + turquoiseSub
+               + armEnv * armLacy * (0.48 + uWakePower * 0.56)
+               + rubFoam * 0.58;
+    fineSpray += (bowCollarBand + armEnv) * smoothstep(0.60, 0.90, mist) * 0.38;
   }
 
-  // 3. Churning frothy stern propeller cavitation trail
-  if (distBehindStern > -0.05) {
+  // 3. Massive boiling frothy stern propeller cavitation wake directly behind rudder
+  if (distBehindStern > -0.06) {
     float aftS = max(0.0, distBehindStern);
-    float churnWarp = (fbm(vec2(rel.x * 20.0, rel.y * 18.0 - uOceanOffset * 28.0)) - 0.5) * (0.018 + aftS * 0.065);
-    float washWidth = halfW * (0.36 + 0.34 * uPropWash) + aftS * (0.075 + 0.06 * uPropWash);
-    float centerBand = exp(-pow((absX + churnWarp * 0.65) / max(0.010, washWidth), 2.0));
-    float startMask = smoothstep(-0.04, 0.02, distBehindStern);
-    float lengthDecay = exp(-aftS * (2.5 - uPropWash * 1.35));
+    float churnWarp = (fbm(vec2(rel.x * 16.0, rel.y * 14.0 - uOceanOffset * 28.0)) - 0.5) * (0.028 + aftS * 0.075);
+    float washWidth = halfW * (0.48 + 0.34 * uPropWash) + aftS * (0.095 + 0.06 * uPropWash);
+    float centerBand = exp(-pow((absX + churnWarp * 0.70) / max(0.016, washWidth), 2.0));
+    float startMask = smoothstep(-0.05, 0.025, distBehindStern);
+    float lengthDecay = exp(-aftS * (1.85 - uPropWash * 0.95));
 
-    float churn1 = fbm(vec2(rel.x * 42.0, rel.y * 32.0 - uOceanOffset * 38.0));
-    float churn2 = vNoise(vec2(rel.x * 84.0, rel.y * 72.0 - uOceanOffset * 58.0));
-    float frothy = smoothstep(0.28 - uPropWash * 0.12, 0.80, churn1 * 0.62 + churn2 * 0.46);
-    float propCore = exp(-pow(absX / max(0.008, halfW * 0.44), 2.0)) * exp(-aftS * 8.5) * startMask * (0.55 + 0.45 * churn1);
+    float churn1 = fbm(vec2(rel.x * 34.0, rel.y * 26.0 - uOceanOffset * 38.0));
+    float churn2 = vNoise(vec2(rel.x * 74.0, rel.y * 62.0 - uOceanOffset * 58.0));
+    float frothy = smoothstep(0.22 - uPropWash * 0.10, 0.76, churn1 * 0.62 + churn2 * 0.46);
+    float propCore = exp(-pow(absX / max(0.012, halfW * 0.52), 2.0)) * exp(-aftS * 6.0) * startMask * (0.60 + 0.40 * churn1);
 
-    foamTotal += centerBand * startMask * lengthDecay * (frothy * (0.40 + uPropWash * 0.85) + churn1 * 0.22) + propCore * uPropWash * 0.65;
-    fineSpray += centerBand * startMask * lengthDecay * smoothstep(0.64, 0.92, churn2) * (0.28 + uPropWash * 0.35);
+    foamTotal += centerBand * startMask * lengthDecay * (frothy * (0.52 + uPropWash * 0.82) + churn1 * 0.28)
+               + propCore * (0.42 + uPropWash * 0.62);
+    fineSpray += centerBand * startMask * lengthDecay * smoothstep(0.60, 0.90, churn2) * (0.34 + uPropWash * 0.36);
   }
 
-  foamTotal = clamp(foamTotal + fineSpray, 0.0, 0.92);
-  // Real aerated ocean foam color: deep sea-teal subsurface -> icy frothy white crests
-  vec3 subsurface = vec3(0.18, 0.40, 0.50);
-  vec3 crestWhite = vec3(0.86, 0.93, 0.96);
-  vec3 foamCol = mix(subsurface, crestWhite, smoothstep(0.16, 0.72, foamTotal));
-  oceanCol = mix(oceanCol, foamCol, smoothstep(0.04, 0.85, foamTotal) * 0.84);
+  foamTotal = clamp(foamTotal + fineSpray, 0.0, 0.95);
+  // Real Atlantic/Orinoco aerated ocean surf color: deep turquoise subsurface -> icy foam-white crests
+  vec3 subsurface = vec3(0.20, 0.44, 0.54);
+  vec3 crestWhite = vec3(0.90, 0.95, 0.98);
+  vec3 foamCol = mix(subsurface, crestWhite, smoothstep(0.14, 0.68, foamTotal));
+  oceanCol = mix(oceanCol, foamCol, smoothstep(0.03, 0.82, foamTotal) * 0.88);
 
   gl_FragColor = vec4(oceanCol, 1.0);
 }
@@ -305,7 +326,7 @@ function bakeOrganicFoamSprites() {
     const img = ctx.createImageData(S, S);
     const d = img.data;
     const seed = 11.3 + v * 37.9;
-    const stretchY = v < 2 ? 1.35 : 0.95; // elongated foam streaks + turbulent eddies
+    const stretchY = v < 2 ? 1.32 : 0.94;
 
     for (let y = 0; y < S; y++) {
       const ny = (y - half) / (half * stretchY);
@@ -317,22 +338,22 @@ function bakeOrganicFoamSprites() {
           d[o + 3] = 0;
           continue;
         }
-        const falloff = Math.pow(1 - dist, 1.85);
+        const falloff = Math.pow(1 - dist, 1.75);
         const n1 = sNoise(x * 0.085, y * 0.085, seed);
         const n2 = sNoise(x * 0.21 + 5.2, y * 0.21 + 8.1, seed + 4);
         const n3 = sNoise(x * 0.44 + 1.9, y * 0.44 + 3.4, seed + 9);
         const fbm = n1 * 0.52 + n2 * 0.32 + n3 * 0.16;
 
-        // Lacy cellular froth pattern (veins & droplets, translucent teal edge -> crisp white crest)
-        const froth = Math.max(0, Math.min(1, (fbm - 0.30) / 0.54));
-        const density = falloff * (0.28 * fbm + 0.85 * froth * froth);
-        const alpha = Math.max(0, Math.min(1, density * 1.15));
+        const froth = Math.max(0, Math.min(1, (fbm - 0.34) / 0.48));
+        const lacyCrest = Math.pow(froth, 1.45);
+        const density = falloff * (0.16 * fbm + 0.96 * lacyCrest);
+        const alpha = Math.max(0, Math.min(1, density * 1.32));
 
-        const crest = Math.min(1, froth * 1.3);
-        d[o] = Math.round(72 + crest * 168);     // R: deep aerated teal -> icy foam white
-        d[o + 1] = Math.round(134 + crest * 112); // G
-        d[o + 2] = Math.round(162 + crest * 90);  // B
-        d[o + 3] = Math.round(alpha * 220);
+        const crest = Math.min(1, froth * 1.48);
+        d[o] = Math.round(78 + crest * 174);      // R: crisp sea-teal subsurface -> brilliant foam white
+        d[o + 1] = Math.round(146 + crest * 107); // G
+        d[o + 2] = Math.round(172 + crest * 83);  // B
+        d[o + 3] = Math.round(alpha * 242);
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -341,10 +362,10 @@ function bakeOrganicFoamSprites() {
   return sprites;
 }
 
-// Photorealistic Organic-Foam Canvas 2D Engine (ZERO geometric V-lines, ZERO smooth circles, ZERO GC)
+// Photorealistic Organic-Foam Canvas 2D Engine (ZERO geometric bars, ZERO smooth circles, ZERO GC)
 function createCanvas2DEngine(oceanImg) {
   const sprites = bakeOrganicFoamSprites();
-  const MAX_P = 280;
+  const MAX_P = 360;
   // Particle fields: [x, y, vx, vy, age, life, size0, alpha, rot, vrot, spriteIdx]
   const STRIDE = 11;
   const pool = new Float32Array(MAX_P * STRIDE);
@@ -363,8 +384,8 @@ function createCanvas2DEngine(oceanImg) {
     pool[b + 5] = life;
     pool[b + 6] = size0;
     pool[b + 7] = alpha;
-    pool[b + 8] = (Math.random() - 0.5) * 0.7;
-    pool[b + 9] = (Math.random() - 0.5) * 0.25;
+    pool[b + 8] = (Math.random() - 0.5) * 0.8;
+    pool[b + 9] = (Math.random() - 0.5) * 0.28;
     pool[b + 10] = spriteIdx;
     cursor = (cursor + 1) % MAX_P;
   }
@@ -374,69 +395,78 @@ function createCanvas2DEngine(oceanImg) {
     seeded = false;
   }
 
-  function emitOneWaveSet(boatCx, boatCy, boatW, boatH, phys, preAgeFrac = 0) {
-    const bowY = boatCy - boatH * 0.455;
-    const sternY = boatCy + boatH * 0.475;
-    const speedPx = 112 * phys.oceanSpeedMul;
-    const r1 = Math.random() - 0.5;
-    const r2 = Math.random();
+  function emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, preAgeFrac = 0) {
+    const bowY = boatCy - boatH * 0.49;
+    const sternY = boatCy + boatH * 0.485;
+    const speedPx = 128 * phys.oceanSpeedMul;
+    const halfW = boatW * 0.43;
 
-    // 1. Port & Starboard Bow-Cut Kelvin Spray (natural frothy breaking crests, NO solid straight bar!)
-    for (const side of [-1, 1]) {
-      const jitterY = Math.random() * boatH * 0.14;
-      const spreadVx = side * (30 + phys.wakeIntensity * 34 + Math.random() * 14);
-      const vy = speedPx * (0.86 + Math.random() * 0.18);
-      const life = 0.95 + phys.wakeIntensity * 0.85 + Math.random() * 0.35;
-      const age = preAgeFrac * life;
-      const sx = boatCx + side * (boatW * (0.18 + (jitterY / boatH) * 0.9)) + spreadVx * age;
-      const sy = bowY + boatH * 0.04 + jitterY + vy * age;
-      spawn(
-        sx, sy,
-        spreadVx * (0.88 - preAgeFrac * 0.25),
-        vy,
-        life,
-        boatW * (0.28 + Math.random() * 0.34),
-        (0.24 + phys.wakeIntensity * 0.34) * (0.75 + Math.random() * 0.35),
-        (Math.random() * 4) | 0
-      );
-      if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+    // 1. Roaring Port & Starboard Bow-Breaking Surf (traced tightly along the flared steel prow!)
+    if (bowY < stageH + 140 && bowY + boatH * 0.34 > -140) {
+      for (const side of [-1, 1]) {
+        const bowT = Math.random(); // 0 at razor tip -> 1 at forecastle shoulder
+        const flareX = halfW * Math.pow(bowT, 0.72);
+        // Scale lateral spread proportionally to beam so mobile (390px) keeps lush bow surf inside frame!
+        const spreadVx = side * boatW * (0.075 + phys.wakeIntensity * 0.095 + Math.random() * 0.045);
+        const vy = speedPx * (0.86 + Math.random() * 0.22);
+        const life = 0.85 + phys.wakeIntensity * 0.78 + Math.random() * 0.32;
+        const age = preAgeFrac * life;
+        const sx = boatCx + side * (flareX * 0.94 + Math.random() * boatW * 0.06) + spreadVx * age;
+        const sy = bowY + bowT * boatH * 0.25 + vy * age;
+        spawn(
+          sx, sy,
+          spreadVx * (0.84 - preAgeFrac * 0.24),
+          vy,
+          life,
+          boatW * (0.26 + Math.random() * 0.32),
+          (0.36 + phys.wakeIntensity * 0.42) * (0.78 + Math.random() * 0.30),
+          (Math.random() * 4) | 0
+        );
+        if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+      }
     }
 
-    // 2. Hull-side waterline white foam streaks hugging midship
-    if (r2 > 0.35) {
-      const side = r1 >= 0 ? 1 : -1;
-      const life = 0.55 + Math.random() * 0.35;
+    // 2. Hull-side white water streaks hugging visible cargo holds & midship gunwales
+    const visTop = Math.max(bowY + boatH * 0.22, -80);
+    const visBot = Math.min(sternY - boatH * 0.06, stageH + 80);
+    if (visBot > visTop) {
+      const side = Math.random() >= 0.5 ? 1 : -1;
+      const life = 0.56 + Math.random() * 0.34;
       const age = preAgeFrac * life;
-      const vx = side * (10 + Math.random() * 12);
-      const vy = speedPx * 0.95;
+      const vx = side * boatW * (0.032 + phys.wakeIntensity * 0.042 + Math.random() * 0.024);
+      const vy = speedPx * 0.96;
+      const sy0 = visTop + Math.random() * (visBot - visTop);
       spawn(
-        boatCx + side * boatW * 0.48 + vx * age,
-        boatCy + (Math.random() - 0.5) * boatH * 0.55 + vy * age,
+        boatCx + side * (halfW * 1.01 + boatW * 0.02) + vx * age,
+        sy0 + vy * age,
         vx, vy, life,
-        boatW * (0.18 + Math.random() * 0.18),
-        0.18 + phys.wakeIntensity * 0.22,
+        boatW * (0.20 + Math.random() * 0.20),
+        0.26 + phys.wakeIntensity * 0.26,
         (Math.random() * 2) | 0
       );
       if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
     }
 
-    // 3. Boiling Stern Propeller Cavitation Trail (layered frothy turbulence directly behind rudder)
-    const propCount = phys.propellerWash > 0.45 ? 2 : 1;
-    for (let k = 0; k < propCount; k++) {
-      const rx = (Math.random() - 0.5);
-      const life = 0.95 + phys.propellerWash * 1.15 + Math.random() * 0.35;
-      const age = preAgeFrac * life;
-      const vx = rx * (14 + phys.propellerWash * 28);
-      const vy = speedPx * (0.72 + Math.random() * 0.36);
-      spawn(
-        boatCx + rx * boatW * (0.24 + phys.propellerWash * 0.20) + vx * age,
-        sternY - 4 + Math.random() * 12 + vy * age,
-        vx, vy, life,
-        boatW * (0.34 + Math.random() * 0.40 + phys.propellerWash * 0.26),
-        (0.26 + phys.propellerWash * 0.46) * (0.72 + Math.random() * 0.38),
-        2 + ((Math.random() * 2) | 0)
-      );
-      if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+    // 3. Massive Boiling Stern Propeller Cavitation Trail (continuous staggered column directly behind rudder!)
+    if (sternY < stageH + 260 && sternY > -320) {
+      const propCount = phys.propellerWash > 0.45 ? 4 : 2;
+      for (let k = 0; k < propCount; k++) {
+        const rx = Math.random() - 0.5;
+        const life = 1.05 + phys.propellerWash * 1.15 + Math.random() * 0.35;
+        const age = preAgeFrac * life;
+        const trailOffset = (k / propCount) * boatW * 0.55;
+        const vx = rx * boatW * (0.055 + phys.propellerWash * 0.085);
+        const vy = speedPx * (0.76 + Math.random() * 0.34);
+        spawn(
+          boatCx + rx * boatW * (0.34 + phys.propellerWash * 0.22) + vx * age,
+          sternY - 4 + trailOffset + Math.random() * 14 + vy * age,
+          vx, vy, life,
+          boatW * (0.36 + Math.random() * 0.40 + phys.propellerWash * 0.22),
+          (0.36 + phys.propellerWash * 0.48) * (0.74 + Math.random() * 0.34),
+          2 + ((Math.random() * 2) | 0)
+        );
+        if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+      }
     }
   }
 
@@ -444,11 +474,11 @@ function createCanvas2DEngine(oceanImg) {
     const dprX = ctx.canvas.width / Math.max(1, stageW);
     const dprY = ctx.canvas.height / Math.max(1, stageH);
 
-    // Pre-populate natural living wake on frame 0 so the ocean is already alive immediately!
+    // Pre-populate roaring living bow surf on frame 0 so the giant prow is splitting white surf immediately!
     if (!seeded) {
       seeded = true;
-      for (let i = 0; i < 44; i++) {
-        emitOneWaveSet(boatCx, boatCy, boatW, boatH, phys, i / 44);
+      for (let i = 0; i < 64; i++) {
+        emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, i / 64);
       }
     }
 
@@ -470,11 +500,11 @@ function createCanvas2DEngine(oceanImg) {
       ctx.fillRect(0, 0, stageW, stageH);
     }
 
-    // 2. Emit continuous organic frothy wake sets
-    emitAcc += dt * (28 + phys.propellerWash * 62);
+    // 2. Emit continuous organic frothy surf & propeller cavitation sets
+    emitAcc += dt * (38 + phys.propellerWash * 64);
     while (emitAcc >= 1) {
       emitAcc -= 1;
-      emitOneWaveSet(boatCx, boatCy, boatW, boatH, phys, 0);
+      emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, 0);
     }
 
     // 3. Draw organic lacy sea-foam stamps (aerated teal subsurface + frothy white crests)
@@ -496,11 +526,11 @@ function createCanvas2DEngine(oceanImg) {
 
       const u = nextAge / life;
       const fadeIn = Math.min(1, u * 7);
-      const fadeOut = Math.pow(1 - u, 1.45);
+      const fadeOut = Math.pow(1 - u, 1.42);
       const a = pool[b + 7] * fadeIn * fadeOut;
       if (a < 0.008) continue;
 
-      const sz = pool[b + 6] * (0.72 + u * 1.85);
+      const sz = pool[b + 6] * (0.76 + u * 1.90);
       const sprite = sprites[pool[b + 10] | 0];
 
       ctx.save();
@@ -545,17 +575,21 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
   let ctx2d = null;
   let fallback2d = null;
   let oceanImg = null;
-  let vesselAspect = 224 / 1080;
+  let vesselAspect = 302 / 1213;
 
   function computeVesselLayout(stageW, stageH, phys) {
     const isMobile = stageW < 960;
-    const baseH = isMobile
-      ? Math.min(stageH * 0.44, 390)
-      : Math.min(stageH * 0.74, 720);
-    const baseW = baseH * vesselAspect;
-    const cx = isMobile ? stageW * 0.50 : stageW * 0.66;
-    const baseCy = isMobile ? stageH * 0.365 : stageH * 0.50;
-    const cy = baseCy - phys.advanceNorm * stageH + phys.heavePx;
+    // Monumental, imposing beam matching the beloved massive bow presence of ocean-bow-split.jpg!
+    const baseW = isMobile
+      ? Math.min(stageW * 0.72, 300)
+      : Math.min(stageW * 0.355, stageH * 0.57, 520);
+    const baseH = baseW / vesselAspect;
+    const cx = stageW * 0.50; // Dead-center monumental symmetry on BOTH desktop & mobile!
+    const idleBowY = isMobile ? stageH * 0.14 : stageH * 0.205;
+    const baseCy = idleBowY + baseH * 0.50;
+    // Full-length northward travel: bow -> holds & cranes -> white bridge & funnel -> stern clear the lens!
+    const totalTravelPx = idleBowY + baseH + stageH * 0.15;
+    const cy = baseCy - phys.advanceNorm * totalTravelPx + phys.heavePx;
 
     return { cx, cy, w: baseW * phys.scale, h: baseH * phys.scale, baseW, baseH };
   }
@@ -628,7 +662,7 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
     const dt = reducedMotion ? 0.008 : Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
     lastFrameMs = nowMs;
 
-    const phys = physics.step(dt);
+    const phys = physics.step(dt, nowMs);
     const rect = stage.getBoundingClientRect();
     const stageW = Math.max(2, rect.width || window.innerWidth);
     const stageH = Math.max(2, rect.height || window.innerHeight);
@@ -707,7 +741,7 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
 
   function setPull(ratio) { physics.setPull(ratio); }
   function releasePull(shouldSail) { physics.releasePull(shouldSail); }
-  function startSailAway() { physics.triggerSail(); start(); }
+  function startSailAway() { physics.triggerSail(performance.now()); start(); }
 
   function addRipple(clientX, clientY, strength = 0.85) {
     if (!ready || destroyed || stage.classList.contains('is-hidden')) return;
@@ -798,27 +832,34 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
       }
 
       vesselRig?.classList.add('is-ready');
-      if (!stage.classList.contains('is-hidden')) {
+      if (!document.hidden && !stage.classList.contains('is-hidden')) {
         start();
       }
     })
     .catch(() => {
-      disposeWebGL();
-      vesselRig?.classList.add('is-ready');
+      if (!destroyed) {
+        stage.querySelectorAll('.ocean-gl-canvas').forEach((el) => el.remove());
+      }
     });
 
-  function destroy() {
-    destroyed = true;
-    pause();
-    stage.removeEventListener('pointermove', onPointerMove);
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('resize', onResize);
-    disposeWebGL();
-    stage.querySelectorAll('.ocean-gl-canvas').forEach((el) => el.remove());
-  }
-
   return {
-    start, pause, restartEntrance, setPull, releasePull, startSailAway, addRipple, destroy,
-    isWebGLActive: () => ready && mode !== 'none'
+    start,
+    pause,
+    restartEntrance,
+    setPull,
+    releasePull,
+    startSailAway,
+    addRipple,
+    isWebGLActive: () => ready && mode !== 'none',
+    destroy() {
+      destroyed = true;
+      pause();
+      stage.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('resize', onResize);
+      disposeWebGL();
+      stage.querySelectorAll('.ocean-gl-canvas').forEach((el) => el.remove());
+      stage.classList.remove('has-webgl-ocean');
+    }
   };
 }
