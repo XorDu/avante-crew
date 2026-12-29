@@ -1,10 +1,14 @@
 import { t, lang } from './i18n.js';
 import { createOceanRenderer } from './intro/oceanRenderer.js';
+import { createNauticalAudio } from './intro/nauticalAudio.js';
 
 const INTRO_SEEN_KEY = 'avante_intro_seen';
 const INTRO_LOGO_SRC = './assets/media/avante-logo-intro.svg';
-const AUTO_SAIL_DELAY_MS = 3400; // Smooth admiration window before automatic Full Ahead departure
-const SAIL_TRANSITION_MS = 1480; // Forward surge + silky curtain glide into the workspace
+const SAIL_TOTAL_MS = 1860;
+const SHELL_REVEAL_MS = 720;
+
+const SOUND_ON_SVG = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6"/><path d="M16.5 5a7 7 0 0 1 0 10"/></svg>`;
+const SOUND_OFF_SVG = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><line x1="14" y1="7.5" x2="18" y2="12.5"/><line x1="18" y1="7.5" x2="14" y2="12.5"/></svg>`;
 
 let sailed = false;
 
@@ -64,21 +68,21 @@ export function initIntroScene({ onEnter }) {
   const stage = document.getElementById('intro-stage');
   const shell = document.getElementById('app-shell');
   const oceanLayer = document.getElementById('ocean-voyage-layer');
+  const vesselRig = document.getElementById('intro-vessel-rig');
   const brandLogo = stage?.querySelector('.intro-brand-logo');
   const hudBottom = stage?.querySelector('.intro-hud-bottom');
   const portFooter = document.getElementById('intro-port-footer');
   const sailStatusEl = document.getElementById('intro-sail-status');
-  const voyageFill = document.getElementById('intro-voyage-fill');
+  const sailCueEl = document.getElementById('intro-sail-cue');
+  const sailCueLabel = document.getElementById('intro-sail-cue-label');
   const compassStrip = document.getElementById('intro-compass-strip');
 
   const recruiterBtn = document.getElementById('intro-recruiter-btn');
   const seafarerBtn = document.getElementById('intro-seafarer-btn');
   const skipBtn = document.getElementById('intro-skip-btn');
-  const ctaRow = stage?.querySelector('.intro-cta-row');
-  const topActions = stage?.querySelector('.intro-top-actions');
+  const soundBtn = document.getElementById('intro-sound-btn');
 
   if (!stage || !shell) return null;
-
   if (brandLogo) brandLogo.src = INTRO_LOGO_SRC;
 
   // Quiet editorial ship's-log ticker inside .intro-hud-bottom
@@ -92,50 +96,57 @@ export function initIntroScene({ onEnter }) {
     if (portFooter) portFooter.classList.add('intro-port-footer-sr');
   }
 
-  let ocean = null;
-  function getOcean() {
-    if (!ocean) {
-      ocean = createOceanRenderer({ stage, oceanLayer });
-    }
-    return ocean;
-  }
-
-  let logStep = 0;
-  let logTimer = null;
+  const audio = createNauticalAudio();
+  let lastKnotsDrawMs = 0;
   let latMin = 21.4;
   let lonMin = 43.2;
+  let ocean = null;
 
-  function renderLogTicker(speedOverride = null) {
+  function renderSoundButton() {
+    if (!soundBtn) return;
+    const isMuted = audio.isMuted();
+    const es = lang() === 'es';
+    soundBtn.innerHTML = `${isMuted ? SOUND_OFF_SVG : SOUND_ON_SVG}<span class="sound-lbl">${isMuted ? 'OFF' : (es ? 'SONIDO' : 'SOUND')}</span>`;
+    soundBtn.setAttribute('aria-pressed', String(!isMuted));
+    soundBtn.title = isMuted
+      ? (es ? 'Activar bocina naval' : 'Enable ship horn audio')
+      : (es ? 'Silenciar bocina naval' : 'Mute ship horn audio');
+  }
+
+  function renderLogTicker(knotsVal = 12.4) {
     if (!logTicker) return;
     const isEn = lang() === 'en';
-    const headings = ['000', '001', '000', '359', '000'];
-    const speeds = ['12.4', '12.6', '12.8', '13.1', '13.4'];
-    const hdg = headings[logStep % headings.length];
-    const spd = speedOverride || speeds[logStep % speeds.length];
     const latStr = `08°${latMin.toFixed(1)}'N`;
     const lonStr = `62°${lonMin.toFixed(1)}'W`;
     const hdgLabel = isEn ? 'HDG' : 'RUMBO';
     const sector = isEn ? 'ORINOCO RIVER' : 'RÍO ORINOCO';
-    logTicker.textContent = `${latStr} ${lonStr} · ${hdgLabel} ${hdg}° · ${spd} KN · ${sector}`;
+    logTicker.textContent = `${latStr} ${lonStr} · ${hdgLabel} 000° · ${knotsVal.toFixed(1)} KN · ${sector}`;
   }
 
-  function startLogTicker() {
-    renderLogTicker();
-    if (logTimer) return;
-    logTimer = window.setInterval(() => {
-      if (document.hidden || stage.classList.contains('is-hidden') || sailed) return;
-      logStep += 1;
-      latMin = 21.4 + ((logStep % 14) * 0.1);
-      lonMin = 43.2 + (Math.sin(logStep * 0.7) * 0.1);
-      renderLogTicker();
-    }, 900);
-  }
-
-  function stopLogTicker() {
-    if (logTimer) {
-      clearInterval(logTimer);
-      logTimer = null;
+  function onOceanTelemetry(phys) {
+    const now = performance.now();
+    if (now - lastKnotsDrawMs > 160) {
+      lastKnotsDrawMs = now;
+      latMin = 21.4 + ((phys.oceanOffsetY * 2.5) % 4.0);
+      lonMin = 43.2 + Math.sin(phys.simTime * 0.4) * 0.08;
+      renderLogTicker(phys.knots);
     }
+    if (compassStrip && !sailed) {
+      const drift = Math.sin(phys.simTime * 0.55) * 6 + phys.pullRatio * -8;
+      compassStrip.style.transform = `translateX(${drift.toFixed(1)}px)`;
+    }
+  }
+
+  function getOcean() {
+    if (!ocean) {
+      ocean = createOceanRenderer({
+        stage,
+        oceanLayer,
+        vesselRig,
+        onTelemetry: onOceanTelemetry
+      });
+    }
+    return ocean;
   }
 
   function syncIntroTexts() {
@@ -152,6 +163,9 @@ export function initIntroScene({ onEnter }) {
     if (sailStatusEl) {
       sailStatusEl.textContent = sailed ? t('introSailingNow') : t('introSailReady');
     }
+    if (sailCueLabel) {
+      sailCueLabel.textContent = t('introDragCue');
+    }
     if (recruiterBtn) {
       const span = recruiterBtn.querySelector('span');
       if (span) span.textContent = t('introRecruiterBtn');
@@ -163,65 +177,13 @@ export function initIntroScene({ onEnter }) {
       else seafarerBtn.textContent = t('introSeafarerBtn');
     }
     if (skipBtn) skipBtn.textContent = t('introSkip');
-    renderLogTicker();
+    renderSoundButton();
+    renderLogTicker(12.4);
   }
 
-  // Smooth rAF auto-voyage countdown + subtle compass drift
-  let autoRaf = 0;
-  let autoElapsedMs = 0;
-  let autoLastMs = 0;
-  let autoPaused = false;
   let hideTimer = null;
   let arrivalTimer = null;
   let revealRaf = 0;
-
-  function stopAutoVoyage() {
-    if (autoRaf) {
-      cancelAnimationFrame(autoRaf);
-      autoRaf = 0;
-    }
-  }
-
-  function startAutoVoyage() {
-    stopAutoVoyage();
-    autoElapsedMs = 0;
-    autoLastMs = performance.now();
-    if (voyageFill) voyageFill.style.transform = 'scaleX(0)';
-
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const totalHold = reducedMotion ? 1600 : AUTO_SAIL_DELAY_MS;
-
-    const tick = (nowMs) => {
-      if (sailed || stage.classList.contains('is-hidden')) {
-        autoRaf = 0;
-        return;
-      }
-      // Track real wall-clock elapsed time (only cap extreme tab-sleep jumps > 1s)
-      const dt = Math.min(1000, Math.max(0, nowMs - autoLastMs));
-      autoLastMs = nowMs;
-
-      if (!document.hidden && !autoPaused) {
-        autoElapsedMs += dt;
-      }
-
-      const pct = Math.min(1, autoElapsedMs / totalHold);
-      if (voyageFill) {
-        voyageFill.style.transform = `scaleX(${pct.toFixed(4)})`;
-      }
-      if (compassStrip) {
-        const settle = 1 - Math.pow(1 - Math.min(1, pct * 1.4), 3);
-        const drift = (1 - settle) * -28 + Math.sin(nowMs * 0.0008) * 6;
-        compassStrip.style.transform = `translateX(${drift.toFixed(1)}px)`;
-      }
-
-      if (pct >= 1) {
-        triggerSailForward(null, null);
-        return;
-      }
-      autoRaf = requestAnimationFrame(tick);
-    };
-    autoRaf = requestAnimationFrame(tick);
-  }
 
   function playEntranceChoreography() {
     cancelAnimationFrame(revealRaf);
@@ -235,34 +197,58 @@ export function initIntroScene({ onEnter }) {
     });
   }
 
-  function triggerSailForward(targetRole = null, targetView = null) {
+  function setPullVisual(ratio) {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    stage.style.setProperty('--pull-pct', clamped.toFixed(3));
+    if (sailCueEl) {
+      sailCueEl.classList.toggle('is-pulling', clamped > 0.04);
+      sailCueEl.classList.toggle('is-armed', ratio >= 1.0);
+    }
+    if (sailCueLabel && !sailed) {
+      sailCueLabel.textContent = ratio >= 1.0 ? t('introReleaseToSail') : t('introDragCue');
+    }
+    if (sailStatusEl && !sailed) {
+      sailStatusEl.textContent = ratio >= 0.45 ? t('introSailingNow') : t('introSailReady');
+    }
+    // Subtle elastic lift of stage under finger
+    if (!sailed) {
+      const liftPx = Math.max(0, ratio) * 26;
+      stage.style.transform = liftPx > 0.5 ? `translate3d(0, -${liftPx.toFixed(1)}px, 0)` : '';
+    }
+  }
+
+  function triggerSailForward(targetRole = null, targetView = null, { playHorn = true } = {}) {
     if (sailed) return;
     sailed = true;
-    stopAutoVoyage();
-    stopLogTicker();
     sessionStorage.setItem(INTRO_SEEN_KEY, '1');
 
-    if (voyageFill) voyageFill.style.transform = 'scaleX(1)';
+    stage.style.transform = '';
+    stage.style.setProperty('--pull-pct', '1');
     if (sailStatusEl) sailStatusEl.textContent = t('introSailingNow');
-    renderLogTicker('19.8');
+
+    // Authentic two-blast deep merchant ship departure horn ("PUUU... PUUU...")
+    if (playHorn) {
+      audio.playDepartureHorn();
+    } else {
+      audio.stopSmooth(0.35);
+    }
 
     shell.hidden = false;
     shell.classList.remove('is-arrived');
     shell.classList.add('is-arriving');
 
-    // Accelerate living ocean + propel steel bow forward ("Zarpando / Full Ahead")
-    ocean?.startSailAway(SAIL_TRANSITION_MS);
+    // Full merchant vessel powers stern cavitation & sails straight forward northward!
+    getOcean().startSailAway();
     stage.classList.add('is-sailing-ahead');
 
     if (typeof onEnter === 'function') {
       onEnter({ role: targetRole, view: targetView });
     }
 
-    // Begin smooth workspace glide-in right as the ship surges forward out of the top frame
     clearTimeout(arrivalTimer);
     arrivalTimer = setTimeout(() => {
       shell.classList.add('is-arrived');
-    }, 340);
+    }, SHELL_REVEAL_MS);
 
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
@@ -270,72 +256,160 @@ export function initIntroScene({ onEnter }) {
       stage.classList.add('is-hidden');
       shell.classList.remove('is-arriving', 'is-arrived');
       ocean?.pause();
-    }, SAIL_TRANSITION_MS + 60);
+    }, SAIL_TOTAL_MS + 80);
   }
 
-  // Pause auto-departure softly only while hovering buttons so user never misses clicking Portal del Marino / ES-EN
-  const pauseAuto = () => { autoPaused = true; };
-  const resumeAuto = () => { autoPaused = false; autoLastMs = performance.now(); };
-  ctaRow?.addEventListener('pointerenter', pauseAuto);
-  ctaRow?.addEventListener('pointerleave', resumeAuto);
-  topActions?.addEventListener('pointerenter', pauseAuto);
-  topActions?.addEventListener('pointerleave', resumeAuto);
+  // ---------------------------------------------------------
+  // UNIFIED TACTILE GESTURE ENGINE: CLICK / TAP / SWIPE-UP / WHEEL / KEYBOARD
+  // Zero auto-countdown — 100% user-driven!
+  // ---------------------------------------------------------
+  let isDragging = false;
+  let dragPointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let armedVibrated = false;
 
-  // Instant forward sail on wheel scroll, swipe-up, or keyboard Enter/Space
-  let touchStartY = 0;
-  stage.addEventListener('touchstart', (e) => {
-    touchStartY = e.touches?.[0]?.clientY || 0;
-  }, { passive: true });
-  stage.addEventListener('touchmove', (e) => {
-    if (sailed) return;
-    const dy = touchStartY - (e.touches?.[0]?.clientY || 0);
-    if (dy > 34) triggerSailForward(null, null);
-  }, { passive: true });
+  const isInteractiveTarget = (el) => Boolean(el?.closest?.('button, a, [data-no-drag]'));
 
+  stage.addEventListener('pointerdown', (e) => {
+    if (sailed || stage.classList.contains('is-hidden')) return;
+    // Unlock iOS Safari / Android Chrome AudioContext synchronously on first touch
+    audio.unlock();
+    getOcean().addRipple(e.clientX, e.clientY, 1.0);
+
+    if (isInteractiveTarget(e.target)) return;
+    // Respect iOS Safari edge-swipe back gesture zone
+    if (e.clientX < 20 || e.clientX > window.innerWidth - 20) return;
+
+    isDragging = true;
+    dragPointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    startTime = performance.now();
+    armedVibrated = false;
+    stage.setPointerCapture?.(e.pointerId);
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!isDragging || e.pointerId !== dragPointerId || sailed) return;
+    const dy = startY - e.clientY; // positive = swiping UP
+    const threshold = Math.min(108, Math.max(68, window.innerHeight * 0.13));
+
+    let ratio = 0;
+    if (dy >= 0) {
+      ratio = dy <= threshold
+        ? dy / threshold
+        : 1.0 + Math.log(1 + (dy - threshold) * 0.04) * 0.35;
+    } else {
+      ratio = -Math.pow(-dy, 0.45) * 0.025;
+    }
+
+    if (ratio >= 1.0 && !armedVibrated) {
+      armedVibrated = true;
+      navigator.vibrate?.(12);
+    }
+
+    getOcean().setPull(ratio);
+    setPullVisual(ratio);
+  });
+
+  function finishDrag(e, cancelled = false) {
+    if (!isDragging || (dragPointerId != null && e.pointerId !== dragPointerId) || sailed) return;
+    isDragging = false;
+    dragPointerId = null;
+
+    const dx = e.clientX - startX;
+    const dy = startY - e.clientY;
+    const dist = Math.hypot(dx, dy);
+    const elapsed = Math.max(16, performance.now() - startTime);
+    const velocity = dy / elapsed; // px/ms
+    const threshold = Math.min(108, Math.max(68, window.innerHeight * 0.13));
+
+    const isCleanTap = !cancelled && dist < 12 && elapsed < 320;
+    const isSwipePass = !cancelled && (dy >= threshold || (dy > 38 && velocity > 0.42));
+
+    if (isCleanTap || isSwipePass) {
+      getOcean().releasePull(true);
+      triggerSailForward(null, null, { playHorn: true });
+    } else {
+      getOcean().releasePull(false);
+      setPullVisual(0);
+    }
+  }
+
+  stage.addEventListener('pointerup', (e) => finishDrag(e, false));
+  stage.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+  // Mouse wheel / trackpad upward/downward gesture with clean accumulator
+  let wheelAcc = 0;
+  let wheelDecayTimer = null;
   stage.addEventListener('wheel', (e) => {
-    if (!sailed && Math.abs(e.deltaY) > 20) {
-      triggerSailForward(null, null);
+    if (sailed || stage.classList.contains('is-hidden')) return;
+    audio.unlock();
+    wheelAcc += Math.abs(e.deltaY);
+    const ratio = Math.min(1, wheelAcc / 75);
+    getOcean().setPull(ratio * 0.5);
+    setPullVisual(ratio * 0.5);
+    clearTimeout(wheelDecayTimer);
+    if (wheelAcc >= 68) {
+      wheelAcc = 0;
+      triggerSailForward(null, null, { playHorn: true });
+    } else {
+      wheelDecayTimer = setTimeout(() => {
+        wheelAcc = 0;
+        if (!sailed) {
+          getOcean().releasePull(false);
+          setPullVisual(0);
+        }
+      }, 260);
     }
   }, { passive: true });
 
   document.addEventListener('keydown', (e) => {
     if (sailed || stage.classList.contains('is-hidden')) return;
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp') {
       const active = document.activeElement;
       if (active && stage.contains(active) && active.tagName === 'BUTTON') return;
       e.preventDefault();
-      triggerSailForward(null, null);
+      triggerSailForward(null, null, { playHorn: true });
     }
   });
 
-  recruiterBtn?.addEventListener('click', () => triggerSailForward('recruiter', 'dashboard'));
-  seafarerBtn?.addEventListener('click', () => triggerSailForward('seafarer', 'crewPortal'));
-  skipBtn?.addEventListener('click', () => triggerSailForward(null, null));
+  soundBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.toggleMute();
+    renderSoundButton();
+  });
+
+  recruiterBtn?.addEventListener('click', () => triggerSailForward('recruiter', 'dashboard', { playHorn: true }));
+  seafarerBtn?.addEventListener('click', () => triggerSailForward('seafarer', 'crewPortal', { playHorn: true }));
+  sailCueEl?.addEventListener('click', () => triggerSailForward(null, null, { playHorn: true }));
+  skipBtn?.addEventListener('click', () => triggerSailForward(null, null, { playHorn: false }));
 
   const showIntroNow = () => {
     clearTimeout(hideTimer);
     clearTimeout(arrivalTimer);
-    stopAutoVoyage();
     sailed = false;
-    autoPaused = false;
+    isDragging = false;
+    wheelAcc = 0;
     document.documentElement.classList.remove('avante-skip-intro');
     shell.classList.remove('is-arriving', 'is-arrived');
+    stage.style.transform = '';
+    setPullVisual(0);
     syncIntroTexts();
     stage.classList.remove('is-sailing-ahead', 'is-hidden');
     void stage.offsetWidth;
     getOcean().restartEntrance();
-    startLogTicker();
     playEntranceChoreography();
-    startAutoVoyage();
   };
 
   const skipImmediately = () => {
     clearTimeout(hideTimer);
     clearTimeout(arrivalTimer);
-    stopAutoVoyage();
     cancelAnimationFrame(revealRaf);
     sailed = true;
-    stopLogTicker();
+    audio.stopSmooth(0.15);
     ocean?.pause();
     document.documentElement.classList.add('avante-skip-intro');
     stage.classList.add('is-hidden');

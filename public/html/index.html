@@ -18,10 +18,16 @@
   <script src="./js/intro-boot.js"></script>
 </head>
 <body>
-  <!-- Photorealistic Living-Ocean "Full Ahead / Zarpando" Flagship Intro -->
+  <!-- Full-Ship Living-Ocean Interactive "Full Ahead / Zarpando" Intro (Zero Auto-Timer) -->
   <section id="intro-stage" class="intro-stage" aria-label="AVANTE Crew Bienvenida">
     <div id="ocean-voyage-layer" class="ocean-voyage-layer" aria-hidden="true">
-      <img src="./assets/media/ocean-bow-split.jpg" alt="" class="ocean-hero-poster" />
+      <!-- Zero-flash instant ocean backdrop while WebGL/Canvas mounts -->
+      <div class="ocean-instant-bg"></div>
+      <!-- Synchronized GPU Full Handymax Bulk Carrier Rig -->
+      <div id="intro-vessel-rig" class="intro-vessel-rig">
+        <img src="./assets/media/vessel-full-top.png" alt="" class="vessel-shadow" />
+        <img src="./assets/media/vessel-full-top.png" alt="Buque Mercante AVANTE Bureau Shipping" class="vessel-hull" />
+      </div>
     </div>
 
     <div class="intro-scrim" aria-hidden="true"></div>
@@ -47,6 +53,7 @@
       </div>
 
       <div class="intro-top-actions">
+        <button type="button" id="intro-sound-btn" class="intro-plain-btn intro-sound-btn mono" aria-label="Sonido naval" aria-pressed="true"></button>
         <button type="button" id="intro-lang-btn" class="intro-plain-btn mono" aria-label="Cambiar idioma">ES / EN</button>
         <button type="button" id="intro-skip-btn" class="intro-plain-btn">Saltar →</button>
       </div>
@@ -65,18 +72,25 @@
           <span>Portal del Marino</span>
         </button>
       </div>
+
+      <!-- Minimalist Tactile Swipe-Up / Click Cue -->
+      <button type="button" id="intro-sail-cue" class="intro-sail-cue mono" aria-label="Desliza hacia arriba o pulsa para zarpar">
+        <span class="sail-cue-arrow" aria-hidden="true">
+          <svg viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="9" y1="21" x2="9" y2="5" />
+            <polyline points="4 10 9 5 14 10" />
+          </svg>
+        </span>
+        <span id="intro-sail-cue-label">Desliza hacia arriba o pulsa para zarpar</span>
+        <span class="sail-cue-meter" aria-hidden="true"><span class="sail-cue-meter-fill"></span></span>
+      </button>
     </div>
 
     <footer class="intro-hud-bottom mono">
       <span id="intro-port-footer">PUERTO ORDAZ · RÍO ORINOCO</span>
-      <span id="intro-sail-status" class="intro-sail-status">AVANTE TODA · PREPARANDO ZARPE</span>
+      <span id="intro-sail-status" class="intro-sail-status">LISTO PARA ZARPAR · 000° N</span>
       <span id="intro-reg-footer">NORMATIVA INEA · OMI STCW-78/10</span>
     </footer>
-
-    <!-- Auto-Voyage Progress Hairline -->
-    <div class="intro-voyage-track" aria-hidden="true">
-      <div id="intro-voyage-fill" class="intro-voyage-fill"></div>
-    </div>
   </section>
 
   <!-- Main Architectural Workspace Shell -->

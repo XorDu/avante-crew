@@ -1,21 +1,50 @@
 /* ================================================================
-   LIVING-OCEAN WEBGL "ZARPANDO / FULL AHEAD" EDITORIAL INTRO (#intro-stage)
-   Unified seamless living sea -> forward ship surge -> silky glide to panel
+   FULL-SHIP LIVING-OCEAN "ZARPANDO / FULL AHEAD" INTRO (#intro-stage)
+   Zero auto-timer: 100% user-driven via click, swipe-up pull, wheel or Enter.
    ================================================================ */
 .intro-stage {
+  --pull-pct: 0;
   position: fixed;
   inset: 0;
   z-index: 1000;
   background: #071322;
   color: #FFFFFF;
   overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
   transform: translate3d(0, 0, 0);
   will-change: transform, opacity;
 }
 
+.intro-stage:active {
+  cursor: grabbing;
+}
+
 .intro-stage.is-sailing-ahead {
   pointer-events: none;
-  animation: introSailCurtainUp 1.46s cubic-bezier(0.66, 0.02, 0.24, 1) forwards;
+  cursor: default;
+  /* Hold dark sea firmly while ship powers upward, then lift smoothly like silk into dashboard */
+  animation: introSeaLiftFade 1.84s cubic-bezier(0.62, 0.04, 0.24, 1) forwards;
+}
+
+@keyframes introSeaLiftFade {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  42% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(0, -104%, 0);
+    opacity: 0;
+  }
 }
 
 .intro-stage.is-hidden {
@@ -40,11 +69,11 @@ html.avante-skip-intro #app-shell[hidden] {
 
 /* Synchronized silky workspace glide-in underneath the departing ship */
 #app-shell.is-arriving {
-  transform: translate3d(0, 26px, 0) scale(0.992);
-  opacity: 0.45;
+  transform: translate3d(0, 30px, 0) scale(0.992);
+  opacity: 0.35;
   transform-origin: center top;
-  transition: transform 0.92s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.98s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.78s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform, opacity;
 }
 
@@ -53,71 +82,25 @@ html.avante-skip-intro #app-shell[hidden] {
   opacity: 1;
 }
 
-/* Full-screen Seamless Living Ocean + Forward Surge Animation */
+/* ----------------------------------------------------------------
+   LAYER 1 + 2: INFINITE LIVING OCEAN + DYNAMIC KELVIN WAKE + FULL SHIP
+   ---------------------------------------------------------------- */
 .ocean-voyage-layer {
   position: absolute;
-  inset: -4% 0 -10% 0;
+  inset: 0;
   z-index: 2;
   background: #071322;
   overflow: hidden;
   pointer-events: none;
-  transform: translate3d(0, 0, 0) scale(1);
-  will-change: transform;
 }
 
-.intro-stage.is-sailing-ahead .ocean-voyage-layer {
-  animation: shipForwardSurge 1.46s cubic-bezier(0.55, 0.04, 0.24, 1) forwards;
-}
-
-@keyframes shipForwardSurge {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  38% {
-    transform: translate3d(0, -6.5%, 0) scale(1.065);
-  }
-  100% {
-    transform: translate3d(0, -18%, 0) scale(1.13);
-  }
-}
-
-@keyframes introSailCurtainUp {
-  0% {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-    border-radius: 0;
-  }
-  30% {
-    transform: translate3d(0, -3%, 0);
-    opacity: 1;
-    border-radius: 0;
-  }
-  88% {
-    transform: translate3d(0, -100%, 0);
-    opacity: 0.96;
-  }
-  100% {
-    transform: translate3d(0, -106%, 0);
-    opacity: 0;
-  }
-}
-
-/* Instant zero-flash poster/fallback photograph underneath WebGL */
-.ocean-hero-poster {
+.ocean-instant-bg {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center center;
-  user-select: none;
-  pointer-events: none;
-  transform: scale(1.045);
-  transition: transform 1.85s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.intro-stage.is-revealed .ocean-hero-poster {
-  transform: scale(1);
+  background:
+    radial-gradient(ellipse 70% 70% at 66% 50%, rgba(16, 42, 66, 0.65), rgba(7, 19, 34, 0.96)),
+    url('../assets/media/ocean-deep-tile.jpg') center / 640px 640px repeat;
+  opacity: 0.95;
 }
 
 .ocean-gl-canvas {
@@ -128,38 +111,81 @@ html.avante-skip-intro #app-shell[hidden] {
   display: block;
   opacity: 0;
   pointer-events: none;
-  user-select: none;
-  transition: opacity 0.55s ease;
+  transition: opacity 0.45s ease;
+  z-index: 1;
 }
 
 .ocean-gl-canvas.is-ready {
   opacity: 1;
 }
 
-/* Controlled Directional Editorial Scrim */
+/* GPU-Composited Complete Handymax Bulk Carrier Rig */
+.intro-vessel-rig {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  transition: opacity 0.55s ease;
+}
+
+.intro-vessel-rig.is-ready {
+  opacity: 1;
+}
+
+.vessel-hull,
+.vessel-shadow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.vessel-shadow {
+  transform: translate3d(-9px, 11px, 0) scale(1.015);
+  filter: brightness(0) blur(10px);
+  opacity: 0.44;
+  z-index: 1;
+}
+
+.vessel-hull {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 6px 14px rgba(4, 12, 24, 0.55));
+}
+
+/* ----------------------------------------------------------------
+   DIRECTIONAL EDITORIAL SCRIM (Protects text on left, leaves ship 100% pure!)
+   ---------------------------------------------------------------- */
 .intro-scrim {
   position: absolute;
   inset: 0;
   z-index: 3;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(6, 16, 30, 0.62) 0%, rgba(6, 16, 30, 0.12) 26%, rgba(6, 16, 30, 0.14) 56%, rgba(5, 13, 24, 0.88) 100%),
-    linear-gradient(90deg, rgba(5, 13, 24, 0.72) 0%, rgba(5, 13, 24, 0.24) 48%, rgba(5, 13, 24, 0.04) 100%);
+    linear-gradient(90deg, rgba(5, 13, 24, 0.86) 0%, rgba(5, 13, 24, 0.56) 34%, rgba(5, 13, 24, 0.10) 56%, rgba(5, 13, 24, 0.04) 100%),
+    linear-gradient(180deg, rgba(5, 13, 24, 0.62) 0%, transparent 18%, transparent 82%, rgba(5, 13, 24, 0.72) 100%);
   transition: opacity 0.45s ease;
 }
 
-/* Soft bottom sea-mist horizon seam while lifting upward */
+/* Atmospheric Sea-Mist Horizon Veil (melts dark ocean cleanly into architectural daylight!) */
 .intro-horizon-mist {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
-  z-index: 7;
-  background: linear-gradient(90deg, rgba(0, 124, 163, 0.7), rgba(207, 234, 244, 0.85), rgba(218, 2, 2, 0.65));
-  opacity: 0;
+  height: 120px;
+  z-index: 6;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  background: linear-gradient(180deg, rgba(247, 248, 250, 0) 0%, rgba(235, 242, 248, 0.48) 64%, var(--bg-abyss, #F7F8FA) 100%);
+  opacity: 0;
+  transition: opacity 0.55s ease 0.25s;
 }
 
 .intro-stage.is-sailing-ahead .intro-horizon-mist {
@@ -170,23 +196,25 @@ html.avante-skip-intro #app-shell[hidden] {
 .intro-stage.is-sailing-ahead .intro-hud-top,
 .intro-stage.is-sailing-ahead .intro-centerpiece {
   opacity: 0 !important;
-  transform: translateY(-20px);
-  transition: opacity 0.38s ease, transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transform: translateY(-22px);
+  transition: opacity 0.36s ease, transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .intro-stage.is-sailing-ahead .intro-hud-bottom {
   opacity: 0 !important;
-  transition: opacity 0.35s ease 0.12s !important;
+  transition: opacity 0.40s ease 0.18s !important;
 }
 
-/* Top Editorial Bar + Ship-Bridge Compass Tape */
+/* ----------------------------------------------------------------
+   TOP EDITORIAL BAR + COMPASS HEADING TAPE + DISCREET SOUND TOGGLE
+   ---------------------------------------------------------------- */
 .intro-hud-top {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   z-index: 5;
-  padding: calc(22px + env(safe-area-inset-top, 0px)) 36px 20px;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 40px 20px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -207,7 +235,7 @@ html.avante-skip-intro #app-shell[hidden] {
   height: 30px;
   overflow: hidden;
   border-radius: 5px;
-  background: rgba(8, 20, 36, 0.52);
+  background: rgba(8, 20, 36, 0.54);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
@@ -226,15 +254,8 @@ html.avante-skip-intro #app-shell[hidden] {
   pointer-events: none;
 }
 
-.intro-compass::before {
-  left: 0;
-  background: linear-gradient(90deg, rgba(8, 20, 36, 0.92), transparent);
-}
-
-.intro-compass::after {
-  right: 0;
-  background: linear-gradient(270deg, rgba(8, 20, 36, 0.92), transparent);
-}
+.intro-compass::before { left: 0; background: linear-gradient(90deg, rgba(8, 20, 36, 0.94), transparent); }
+.intro-compass::after { right: 0; background: linear-gradient(270deg, rgba(8, 20, 36, 0.94), transparent); }
 
 .intro-compass-lubber {
   position: absolute;
@@ -274,48 +295,61 @@ html.avante-skip-intro #app-shell[hidden] {
   display: flex;
   align-items: center;
   justify-self: end;
-  gap: 20px;
+  gap: 18px;
 }
 
 .intro-plain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 2px;
   background: transparent;
   border: none;
   color: rgba(255, 255, 255, 0.84);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   transition: color 0.18s ease;
+  cursor: pointer;
 }
 
 .intro-plain-btn:hover {
   color: #FFFFFF;
 }
 
-/* Asymmetric Bottom-Left Flagship Editorial Block */
+.intro-sound-btn svg {
+  width: 15px;
+  height: 15px;
+  color: #CFEAF4;
+}
+
+/* ----------------------------------------------------------------
+   ASYMMETRIC LEFT EDITORIAL BLOCK (Desktop: leaves right 65% ship 100% pure!)
+   ---------------------------------------------------------------- */
 .intro-centerpiece {
   position: absolute;
-  left: 36px;
-  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  left: 48px;
+  top: 50%;
+  transform: translateY(-46%);
   z-index: 5;
-  max-width: 580px;
+  max-width: 520px;
   text-align: left;
 }
 
 .intro-kicker {
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.78);
-  margin-bottom: 10px;
+  color: rgba(207, 234, 244, 0.84);
+  margin-bottom: 12px;
 }
 
 .intro-title {
   font-family: var(--font-editorial);
-  font-size: clamp(2.45rem, 5vw, 4.15rem);
+  font-size: clamp(2.85rem, 5.2vw, 4.45rem);
   font-weight: 400;
-  line-height: 1.03;
+  line-height: 1.01;
   letter-spacing: -0.02em;
   color: #FFFFFF;
 }
@@ -339,11 +373,11 @@ html.avante-skip-intro #app-shell[hidden] {
 }
 
 .intro-subtitle {
-  margin-top: 12px;
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: rgba(241, 245, 249, 0.88);
-  max-width: 480px;
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.54;
+  color: rgba(241, 245, 249, 0.86);
+  max-width: 450px;
 }
 
 .intro-cta-row {
@@ -352,14 +386,14 @@ html.avante-skip-intro #app-shell[hidden] {
   justify-content: flex-start;
   align-items: center;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: 26px;
 }
 
 .btn-intro-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 43px;
+  min-height: 44px;
   padding: 10px 22px;
   border-radius: 6px;
   background: #FFFFFF;
@@ -367,28 +401,30 @@ html.avante-skip-intro #app-shell[hidden] {
   font-size: 13.5px;
   font-weight: 600;
   border: 1px solid #FFFFFF;
+  cursor: pointer;
   transition: background 0.16s ease, transform 0.14s ease, box-shadow 0.18s ease;
 }
 
 .btn-intro-primary:hover {
   background: #F1F5F9;
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
 }
 
 .btn-intro-outline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 43px;
+  min-height: 44px;
   padding: 10px 18px;
   border-radius: 6px;
-  background: rgba(6, 16, 30, 0.34);
+  background: rgba(8, 20, 36, 0.42);
   backdrop-filter: blur(6px);
   color: #FFFFFF;
   font-size: 13.5px;
   font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  cursor: pointer;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
@@ -398,15 +434,84 @@ html.avante-skip-intro #app-shell[hidden] {
   transform: translateY(-1px);
 }
 
-/* Quiet Annual-Report Footer Strip & Ship's-Log Ticker */
+/* Minimalist Tactile Swipe-Up / Click Cue */
+.intro-sail-cue {
+  margin-top: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 6px;
+  background: rgba(8, 20, 36, 0.50);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(226, 241, 248, 0.90);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.intro-sail-cue:hover,
+.intro-sail-cue.is-pulling {
+  border-color: rgba(126, 211, 238, 0.55);
+  background: rgba(0, 124, 163, 0.22);
+  color: #FFFFFF;
+}
+
+.intro-sail-cue.is-armed {
+  border-color: #12B76A;
+  background: rgba(18, 183, 106, 0.22);
+  color: #FFFFFF;
+}
+
+.sail-cue-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: #7ED3EE;
+  animation: cueFloatUp 2.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.sail-cue-arrow svg {
+  width: 14px;
+  height: 18px;
+}
+
+@keyframes cueFloatUp {
+  0%, 100% { transform: translateY(2px); opacity: 0.72; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+
+.sail-cue-meter {
+  width: 34px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.sail-cue-meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #007CA3, #7ED3EE, #DA0202);
+  transform-origin: left center;
+  transform: scaleX(var(--pull-pct, 0));
+}
+
+/* Quiet Annual-Report Footer Strip & Live Ship's-Log Ticker */
 .intro-hud-bottom {
   position: absolute;
-  left: 36px;
-  right: 36px;
-  bottom: 4px;
+  left: 40px;
+  right: 40px;
+  bottom: 0;
   z-index: 5;
-  padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 12px 0 calc(15px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -419,7 +524,7 @@ html.avante-skip-intro #app-shell[hidden] {
 .intro-log-ticker {
   font-size: 11px;
   letter-spacing: 0.07em;
-  color: rgba(255, 255, 255, 0.74);
+  color: rgba(255, 255, 255, 0.78);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -435,26 +540,6 @@ html.avante-skip-intro #app-shell[hidden] {
 
 .intro-port-footer-sr {
   display: none;
-}
-
-/* Auto-Voyage Progress Hairline along bottom */
-.intro-voyage-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  z-index: 6;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.intro-voyage-fill {
-  width: 100%;
-  height: 100%;
-  transform: scaleX(0);
-  transform-origin: left center;
-  background: linear-gradient(90deg, #007CA3 0%, #67C5E3 68%, #DA0202 100%);
-  will-change: transform;
 }
 
 /* ================================================================
@@ -476,76 +561,77 @@ html.avante-skip-intro #app-shell[hidden] {
   transform: translateY(108%);
 }
 
-.intro-stage.is-animating-in:not(.is-revealed) .intro-subtitle {
-  opacity: 0;
-  transform: translateY(12px);
-}
-
-.intro-stage.is-animating-in:not(.is-revealed) .intro-cta-row {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
+.intro-stage.is-animating-in:not(.is-revealed) .intro-subtitle,
+.intro-stage.is-animating-in:not(.is-revealed) .intro-cta-row,
+.intro-stage.is-animating-in:not(.is-revealed) .intro-sail-cue,
 .intro-stage.is-animating-in:not(.is-revealed) .intro-hud-bottom {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(12px);
 }
 
 .intro-stage.is-revealed .intro-hud-top {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
-              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
 }
 
 .intro-stage.is-revealed .intro-kicker {
   opacity: 1;
   transform: translateY(0);
-  letter-spacing: 0.11em;
-  transition: opacity 0.55s ease 0.22s,
-              transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.22s,
-              letter-spacing 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+  letter-spacing: 0.12em;
+  transition: opacity 0.55s ease 0.22s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.22s, letter-spacing 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
 }
 
 .intro-stage.is-revealed .intro-word {
   opacity: 1;
   transform: translateY(0);
-  transition: transform 0.66s cubic-bezier(0.22, 1, 0.36, 1) calc(0.32s + var(--word-i, 0) * 0.068s),
-              opacity 0.5s ease calc(0.32s + var(--word-i, 0) * 0.068s);
+  transition: transform 0.66s cubic-bezier(0.22, 1, 0.36, 1) calc(0.30s + var(--word-i, 0) * 0.068s),
+              opacity 0.5s ease calc(0.30s + var(--word-i, 0) * 0.068s);
 }
 
 .intro-stage.is-revealed .intro-subtitle {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 0.78s,
-              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.78s;
+  transition: opacity 0.58s ease 0.74s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.74s;
 }
 
 .intro-stage.is-revealed .intro-cta-row {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 0.96s,
-              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.96s;
+  transition: opacity 0.58s ease 0.90s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.90s;
+}
+
+.intro-stage.is-revealed .intro-sail-cue {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.58s ease 1.05s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.05s;
 }
 
 .intro-stage.is-revealed .intro-hud-bottom {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.58s ease 1.05s,
-              transform 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.05s;
+  transition: opacity 0.58s ease 1.12s, transform 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.12s;
 }
 
 /* ================================================================
-   MOBILE RESPONSIVE (390x844 Portrait Perfection)
+   MOBILE PORTRAIT 3-ZONE ARCHITECTURE (390x844 — Full Ship 100% Clear!)
+   Zone 1 (0–12%): Compact top HUD
+   Zone 2 (13–59%): Pure open ocean + full centered ship (ZERO text collision!)
+   Zone 3 (60–100%): Editorial block + CTAs + tactile swipe-up cue
    ================================================================ */
 @media (max-width: 959px) {
+  .intro-scrim {
+    background:
+      linear-gradient(180deg, rgba(5, 13, 24, 0.72) 0%, rgba(5, 13, 24, 0.06) 15%, rgba(5, 13, 24, 0.04) 52%, rgba(5, 13, 24, 0.88) 68%, rgba(5, 13, 24, 0.97) 100%);
+  }
+
   .intro-hud-top {
     grid-template-columns: auto auto;
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 14px;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 12px;
   }
 
   .intro-brand-logo {
-    width: 132px;
+    width: 126px;
   }
 
   .intro-compass {
@@ -553,52 +639,68 @@ html.avante-skip-intro #app-shell[hidden] {
   }
 
   .intro-top-actions {
-    gap: 14px;
+    gap: 12px;
   }
 
   .intro-plain-btn {
-    font-size: 11.5px;
+    font-size: 11px;
+  }
+
+  .intro-sound-btn .sound-lbl {
+    display: none;
   }
 
   .intro-centerpiece {
+    top: auto;
+    transform: none;
     left: 18px;
     right: 18px;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(44px + env(safe-area-inset-bottom, 0px));
     max-width: none;
   }
 
   .intro-kicker {
-    font-size: 10px;
-    margin-bottom: 8px;
+    font-size: 9.5px;
+    margin-bottom: 6px;
   }
 
   .intro-title {
-    font-size: clamp(2.15rem, 9.2vw, 2.8rem);
-    line-height: 1.03;
+    font-size: clamp(2.05rem, 8.6vw, 2.55rem);
+    line-height: 1.02;
   }
 
   .intro-subtitle {
-    margin-top: 8px;
-    font-size: 13px;
-    line-height: 1.45;
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.42;
   }
 
   .intro-cta-row {
-    margin-top: 16px;
-    gap: 10px;
+    margin-top: 14px;
+    gap: 9px;
   }
 
   .btn-intro-primary,
   .btn-intro-outline {
     min-height: 41px;
-    padding: 9px 15px;
+    padding: 8px 14px;
     font-size: 12.5px;
+  }
+
+  .intro-sail-cue {
+    margin-top: 12px;
+    width: 100%;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
   }
 
   .intro-hud-bottom {
     left: 18px;
     right: 18px;
-    padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
     font-size: 9.5px;
   }
@@ -618,22 +720,14 @@ html.avante-skip-intro #app-shell[hidden] {
    REDUCED MOTION FALLBACK
    ================================================================ */
 @media (prefers-reduced-motion: reduce) {
-  .ocean-gl-canvas {
-    display: none !important;
-  }
-
-  .ocean-hero-poster {
-    transform: scale(1);
+  .sail-cue-arrow {
+    animation: none;
   }
 
   .intro-stage.is-sailing-ahead {
     animation: none;
     opacity: 0;
-    transition: opacity 0.35s ease;
-  }
-
-  .intro-stage.is-sailing-ahead .ocean-voyage-layer {
-    animation: none;
+    transition: opacity 0.38s ease;
   }
 
   #app-shell.is-arriving {
@@ -647,6 +741,7 @@ html.avante-skip-intro #app-shell[hidden] {
   .intro-stage.is-animating-in:not(.is-revealed) .intro-word,
   .intro-stage.is-animating-in:not(.is-revealed) .intro-subtitle,
   .intro-stage.is-animating-in:not(.is-revealed) .intro-cta-row,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-sail-cue,
   .intro-stage.is-animating-in:not(.is-revealed) .intro-hud-bottom {
     opacity: 1;
     transform: none;
