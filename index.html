@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="avante-mode" content="static" />
   <meta name="theme-color" content="#FFFFFF" />
   <meta name="description" content="AVANTE Crew — Gestión integral de tripulaciones marítimas, cumplimiento INEA y OMI/STCW." />
   <title>AVANTE Crew · Gestión de Tripulaciones</title>
@@ -19,46 +18,39 @@
   <script src="./js/intro-boot.js"></script>
 </head>
 <body>
-  <!-- Photorealistic Parting-Ocean Flagship Intro -->
+  <!-- Photorealistic Living-Ocean "Full Ahead / Zarpando" Flagship Intro -->
   <section id="intro-stage" class="intro-stage" aria-label="AVANTE Crew Bienvenida">
-    <div class="wave-curtain wave-curtain-left" aria-hidden="true">
-      <img src="./assets/media/ocean-bow-split.jpg" alt="" class="ocean-split-img ocean-split-img-left" />
-    </div>
-
-    <div class="wave-curtain wave-curtain-right" aria-hidden="true">
-      <img src="./assets/media/ocean-bow-split.jpg" alt="" class="ocean-split-img ocean-split-img-right" />
+    <div id="ocean-voyage-layer" class="ocean-voyage-layer" aria-hidden="true">
+      <img src="./assets/media/ocean-bow-split.jpg" alt="" class="ocean-hero-poster" />
     </div>
 
     <div class="intro-scrim" aria-hidden="true"></div>
+    <div class="intro-horizon-mist" aria-hidden="true"></div>
 
     <header class="intro-hud-top">
-      <img src="./assets/brand/avante-logo-dark.svg" alt="AVANTE Bureau Shipping" class="intro-brand-logo" />
+      <img src="./assets/media/avante-logo-intro.svg" alt="AVANTE Bureau Shipping" class="intro-brand-logo" />
+
+      <!-- Authentic Ship-Bridge Architectural Compass Heading Tape -->
+      <div class="intro-compass mono" aria-hidden="true">
+        <span class="intro-compass-lubber"></span>
+        <div id="intro-compass-strip" class="intro-compass-strip">
+          <span>340°</span><i class="c-tick"></i>
+          <span>345°</span><i class="c-tick"></i>
+          <span>350°</span><i class="c-tick"></i>
+          <span>355°</span><i class="c-tick"></i>
+          <span class="c-north">000° N</span><i class="c-tick"></i>
+          <span>005°</span><i class="c-tick"></i>
+          <span>010°</span><i class="c-tick"></i>
+          <span>015°</span><i class="c-tick"></i>
+          <span>020°</span>
+        </div>
+      </div>
+
       <div class="intro-top-actions">
         <button type="button" id="intro-lang-btn" class="intro-plain-btn mono" aria-label="Cambiar idioma">ES / EN</button>
         <button type="button" id="intro-skip-btn" class="intro-plain-btn">Saltar →</button>
       </div>
     </header>
-
-    <div
-      id="helm-interactive-zone"
-      class="intro-split-handle"
-      role="slider"
-      aria-label="Desliza o pulsa para abrir rumbo"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      aria-valuenow="0"
-      tabindex="0"
-    >
-      <span class="split-hairline" aria-hidden="true"></span>
-      <span class="split-knob" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 7l-5 5 5 5" />
-          <path d="M16 7l5 5-5 5" />
-        </svg>
-      </span>
-      <span class="split-hairline" aria-hidden="true"></span>
-      <span class="helm-drag-cue mono" id="helm-drag-cue">Desliza o pulsa para abrir rumbo</span>
-    </div>
 
     <div class="intro-centerpiece">
       <div class="intro-kicker mono" id="intro-kicker">AVANTE BUREAU SHIPPING · VENEZUELA</div>
@@ -67,7 +59,7 @@
 
       <div class="intro-cta-row">
         <button type="button" id="intro-recruiter-btn" class="btn-intro-primary">
-          <span>Entrar a Reclutamiento y Flota →</span>
+          <span>Zarpar al Puente →</span>
         </button>
         <button type="button" id="intro-seafarer-btn" class="btn-intro-outline">
           <span>Portal del Marino</span>
@@ -77,8 +69,14 @@
 
     <footer class="intro-hud-bottom mono">
       <span id="intro-port-footer">PUERTO ORDAZ · RÍO ORINOCO</span>
+      <span id="intro-sail-status" class="intro-sail-status">AVANTE TODA · PREPARANDO ZARPE</span>
       <span id="intro-reg-footer">NORMATIVA INEA · OMI STCW-78/10</span>
     </footer>
+
+    <!-- Auto-Voyage Progress Hairline -->
+    <div class="intro-voyage-track" aria-hidden="true">
+      <div id="intro-voyage-fill" class="intro-voyage-fill"></div>
+    </div>
   </section>
 
   <!-- Main Architectural Workspace Shell -->
@@ -112,7 +110,7 @@
             </select>
           </div>
           <div id="topbar-readiness-pill" class="readiness-pill mono">
-            <span class="status-dot"></span>
+            <span class="status-dot status-dot-live"></span>
             <span id="topbar-readiness-text">READY --%</span>
           </div>
         </div>

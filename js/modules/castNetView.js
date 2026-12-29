@@ -162,7 +162,7 @@ export async function renderCastNetView(root, { navigate }) {
             ];
 
             return `
-              <article class="chart-panel candidate-card">
+              <article class="chart-panel candidate-card ${comp.readyToBoard && Number(item.matchScore) >= 90 ? 'is-top-match' : ''}">
                 <div class="candidate-head">
                   <div class="candidate-identity">
                     ${renderSonarGauge(item.matchScore, 68, 'MATCH')}

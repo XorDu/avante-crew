@@ -377,6 +377,10 @@ async function renderActiveView() {
   const root = document.getElementById('view-root');
   if (!root) return;
 
+  root.classList.remove('is-view-entering');
+  void root.offsetWidth;
+  root.classList.add('is-view-entering');
+
   const ctx = {
     navigate,
     refreshShell: () => {

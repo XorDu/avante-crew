@@ -14,10 +14,11 @@ export function renderSonarGauge(percent, size = 72, label = '') {
   return `
     <div class="sonar-gauge" style="position:relative;width:${size}px;height:${size}px;display:inline-grid;place-items:center;flex-shrink:0;">
       <svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
-        <circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--border-hairline)" stroke-width="2.5"></circle>
-        <circle cx="32" cy="32" r="${r}" fill="none" stroke="${strokeColor}" stroke-width="2.5"
+        <circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--border-hairline)" stroke-width="2.6"></circle>
+        <circle class="sonar-gauge-arc" cx="32" cy="32" r="${r}" fill="none" stroke="${strokeColor}" stroke-width="2.8"
           stroke-linecap="round"
           stroke-dasharray="${circ.toFixed(1)}"
+          style="--gauge-circ:${circ.toFixed(1)};--gauge-offset:${offset.toFixed(1)};"
           stroke-dashoffset="${offset.toFixed(1)}"
           transform="rotate(-90 32 32)"></circle>
       </svg>

@@ -58,7 +58,9 @@
   --dock-height: 60px;
 
   /* Restrained Architectural Elevation */
-  --shadow-panel: 0 1px 2px rgba(10, 24, 43, 0.04);
+  --shadow-panel: 0 1px 2px rgba(10, 24, 43, 0.04), 0 6px 20px rgba(10, 24, 43, 0.032);
+  --shadow-card-hover: 0 6px 18px rgba(10, 24, 43, 0.075), 0 1px 3px rgba(10, 24, 43, 0.05);
+  --grid-line: rgba(10, 24, 43, 0.028);
   --shadow-modal: 0 20px 48px rgba(10, 24, 43, 0.16);
   --shadow-toast: 0 8px 24px rgba(10, 24, 43, 0.10);
 }
@@ -99,7 +101,9 @@
   --info-bg: rgba(0, 124, 163, 0.14);
   --info-border: rgba(34, 168, 210, 0.28);
 
-  --shadow-panel: none;
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --grid-line: rgba(255, 255, 255, 0.025);
   --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.55);
   --shadow-toast: 0 10px 28px rgba(0, 0, 0, 0.45);
 }

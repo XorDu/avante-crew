@@ -82,9 +82,13 @@ h1, h2, h3, h4, p {
   border-radius: 3px;
 }
 
-/* Clean Architectural Workspace Canvas */
+/* Clean Architectural Workspace Canvas with Whisper-Subtle Hydrographic Grid */
 .app-shell {
   background-color: var(--bg-abyss);
+  background-image:
+    linear-gradient(to right, var(--grid-line, rgba(10, 24, 43, 0.026)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line, rgba(10, 24, 43, 0.026)) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
 /* Architectural Section Panel */
@@ -94,6 +98,42 @@ h1, h2, h3, h4, p {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
+  transition: border-color 0.2s ease, box-shadow 0.24s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Silky View Transition Entrance (Linear / Apple Keynote Restraint) */
+.view-root.is-view-entering {
+  animation: viewSlideEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes viewSlideEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Live Operational Status Dot (Subtle Swiss Instrumentation Ring) */
+.status-dot-live {
+  position: relative;
+  box-shadow: 0 0 0 0 rgba(6, 118, 71, 0.42);
+  animation: liveDotPulse 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes liveDotPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(6, 118, 71, 0.36); }
+  50% { box-shadow: 0 0 0 5px rgba(6, 118, 71, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-root.is-view-entering,
+  .status-dot-live {
+    animation: none !important;
+  }
 }
 
 /* Static Swiss Status Dot (Zero Glow, Zero Pulse) */

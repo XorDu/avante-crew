@@ -2,13 +2,11 @@ import { t, lang } from './i18n.js';
 import { createOceanRenderer } from './intro/oceanRenderer.js';
 
 const INTRO_SEEN_KEY = 'avante_intro_seen';
-const DRAG_THRESHOLD_PX = 36;
 const INTRO_LOGO_SRC = './assets/media/avante-logo-intro.svg';
+const AUTO_SAIL_DELAY_MS = 3400; // Smooth admiration window before automatic Full Ahead departure
+const SAIL_TRANSITION_MS = 1480; // Forward surge + silky curtain glide into the workspace
 
-let parted = false;
-let isDragging = false;
-let startX = 0;
-let startY = 0;
+let sailed = false;
 
 export function hasSeenIntro() {
   return sessionStorage.getItem(INTRO_SEEN_KEY) === '1';
@@ -65,26 +63,25 @@ function wrapHeadlineWords(titleEl, html) {
 export function initIntroScene({ onEnter }) {
   const stage = document.getElementById('intro-stage');
   const shell = document.getElementById('app-shell');
-  const leftCurtain = stage?.querySelector('.wave-curtain-left');
-  const rightCurtain = stage?.querySelector('.wave-curtain-right');
-  const helmZone = document.getElementById('helm-interactive-zone');
+  const oceanLayer = document.getElementById('ocean-voyage-layer');
   const brandLogo = stage?.querySelector('.intro-brand-logo');
   const hudBottom = stage?.querySelector('.intro-hud-bottom');
   const portFooter = document.getElementById('intro-port-footer');
+  const sailStatusEl = document.getElementById('intro-sail-status');
+  const voyageFill = document.getElementById('intro-voyage-fill');
+  const compassStrip = document.getElementById('intro-compass-strip');
 
-  const sailBtn = document.getElementById('intro-sail-btn');
   const recruiterBtn = document.getElementById('intro-recruiter-btn');
   const seafarerBtn = document.getElementById('intro-seafarer-btn');
   const skipBtn = document.getElementById('intro-skip-btn');
+  const ctaRow = stage?.querySelector('.intro-cta-row');
+  const topActions = stage?.querySelector('.intro-top-actions');
 
   if (!stage || !shell) return null;
 
-  // Upgrade to tight-viewBox high-contrast wordmark logo
-  if (brandLogo) {
-    brandLogo.src = INTRO_LOGO_SRC;
-  }
+  if (brandLogo) brandLogo.src = INTRO_LOGO_SRC;
 
-  // Mount quiet editorial ship's-log ticker inside .intro-hud-bottom
+  // Quiet editorial ship's-log ticker inside .intro-hud-bottom
   let logTicker = document.getElementById('intro-log-ticker');
   if (!logTicker && hudBottom) {
     logTicker = document.createElement('span');
@@ -98,24 +95,23 @@ export function initIntroScene({ onEnter }) {
   let ocean = null;
   function getOcean() {
     if (!ocean) {
-      ocean = createOceanRenderer({ stage, leftCurtain, rightCurtain });
+      ocean = createOceanRenderer({ stage, oceanLayer });
     }
     return ocean;
   }
 
-  // Ship's-log navigation state (Río Orinoco channel)
   let logStep = 0;
   let logTimer = null;
   let latMin = 21.4;
   let lonMin = 43.2;
 
-  function renderLogTicker() {
+  function renderLogTicker(speedOverride = null) {
     if (!logTicker) return;
     const isEn = lang() === 'en';
-    const headings = ['000', '001', '000', '359', '000', '001'];
-    const speeds = ['12.4', '12.5', '12.4', '12.3', '12.5', '12.6', '12.4'];
+    const headings = ['000', '001', '000', '359', '000'];
+    const speeds = ['12.4', '12.6', '12.8', '13.1', '13.4'];
     const hdg = headings[logStep % headings.length];
-    const spd = speeds[logStep % speeds.length];
+    const spd = speedOverride || speeds[logStep % speeds.length];
     const latStr = `08°${latMin.toFixed(1)}'N`;
     const lonStr = `62°${lonMin.toFixed(1)}'W`;
     const hdgLabel = isEn ? 'HDG' : 'RUMBO';
@@ -127,13 +123,12 @@ export function initIntroScene({ onEnter }) {
     renderLogTicker();
     if (logTimer) return;
     logTimer = window.setInterval(() => {
-      if (document.hidden || stage.classList.contains('is-hidden') || parted) return;
+      if (document.hidden || stage.classList.contains('is-hidden') || sailed) return;
       logStep += 1;
-      // Subtle realistic underway advance northbound along Orinoco channel
       latMin = 21.4 + ((logStep % 14) * 0.1);
       lonMin = 43.2 + (Math.sin(logStep * 0.7) * 0.1);
       renderLogTicker();
-    }, 1800);
+    }, 900);
   }
 
   function stopLogTicker() {
@@ -147,19 +142,15 @@ export function initIntroScene({ onEnter }) {
     const kicker = document.getElementById('intro-kicker');
     const title = document.getElementById('intro-title');
     const sub = document.getElementById('intro-subtitle');
-    const cue = document.getElementById('helm-drag-cue');
     const regFooter = document.getElementById('intro-reg-footer');
 
     if (kicker) kicker.textContent = t('introKicker');
     if (title) wrapHeadlineWords(title, t('introTitleHtml'));
     if (sub) sub.textContent = t('introSubtitle');
-    if (cue) cue.textContent = t('introDragCue');
     if (regFooter) regFooter.textContent = t('introRegFooter');
 
-    if (sailBtn) {
-      const span = sailBtn.querySelector('span');
-      if (span) span.textContent = t('introRecruiterBtn');
-      else sailBtn.textContent = t('introRecruiterBtn');
+    if (sailStatusEl) {
+      sailStatusEl.textContent = sailed ? t('introSailingNow') : t('introSailReady');
     }
     if (recruiterBtn) {
       const span = recruiterBtn.querySelector('span');
@@ -172,37 +163,65 @@ export function initIntroScene({ onEnter }) {
       else seafarerBtn.textContent = t('introSeafarerBtn');
     }
     if (skipBtn) skipBtn.textContent = t('introSkip');
-
     renderLogTicker();
   }
 
-  function resetCurtainInlineTransforms() {
-    if (leftCurtain) {
-      leftCurtain.style.transition = '';
-      leftCurtain.style.transform = '';
-    }
-    if (rightCurtain) {
-      rightCurtain.style.transition = '';
-      rightCurtain.style.transform = '';
-    }
-  }
-
-  function setDragProgress(distPx) {
-    const clamped = Math.max(0, Math.min(28, distPx * 0.45));
-    const pct = Math.min(100, Math.round((distPx / DRAG_THRESHOLD_PX) * 100));
-    if (leftCurtain) {
-      leftCurtain.style.transition = 'none';
-      leftCurtain.style.transform = `translateX(-${clamped}px)`;
-    }
-    if (rightCurtain) {
-      rightCurtain.style.transition = 'none';
-      rightCurtain.style.transform = `translateX(${clamped}px)`;
-    }
-    if (helmZone) helmZone.setAttribute('aria-valuenow', String(pct));
-  }
-
+  // Smooth rAF auto-voyage countdown + subtle compass drift
+  let autoRaf = 0;
+  let autoElapsedMs = 0;
+  let autoLastMs = 0;
+  let autoPaused = false;
   let hideTimer = null;
+  let arrivalTimer = null;
   let revealRaf = 0;
+
+  function stopAutoVoyage() {
+    if (autoRaf) {
+      cancelAnimationFrame(autoRaf);
+      autoRaf = 0;
+    }
+  }
+
+  function startAutoVoyage() {
+    stopAutoVoyage();
+    autoElapsedMs = 0;
+    autoLastMs = performance.now();
+    if (voyageFill) voyageFill.style.transform = 'scaleX(0)';
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const totalHold = reducedMotion ? 1600 : AUTO_SAIL_DELAY_MS;
+
+    const tick = (nowMs) => {
+      if (sailed || stage.classList.contains('is-hidden')) {
+        autoRaf = 0;
+        return;
+      }
+      // Track real wall-clock elapsed time (only cap extreme tab-sleep jumps > 1s)
+      const dt = Math.min(1000, Math.max(0, nowMs - autoLastMs));
+      autoLastMs = nowMs;
+
+      if (!document.hidden && !autoPaused) {
+        autoElapsedMs += dt;
+      }
+
+      const pct = Math.min(1, autoElapsedMs / totalHold);
+      if (voyageFill) {
+        voyageFill.style.transform = `scaleX(${pct.toFixed(4)})`;
+      }
+      if (compassStrip) {
+        const settle = 1 - Math.pow(1 - Math.min(1, pct * 1.4), 3);
+        const drift = (1 - settle) * -28 + Math.sin(nowMs * 0.0008) * 6;
+        compassStrip.style.transform = `translateX(${drift.toFixed(1)}px)`;
+      }
+
+      if (pct >= 1) {
+        triggerSailForward(null, null);
+        return;
+      }
+      autoRaf = requestAnimationFrame(tick);
+    };
+    autoRaf = requestAnimationFrame(tick);
+  }
 
   function playEntranceChoreography() {
     cancelAnimationFrame(revealRaf);
@@ -216,122 +235,112 @@ export function initIntroScene({ onEnter }) {
     });
   }
 
-  function triggerPartOcean(targetRole = null, targetView = null) {
-    if (parted) return;
-    parted = true;
-    isDragging = false;
-    sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+  function triggerSailForward(targetRole = null, targetView = null) {
+    if (sailed) return;
+    sailed = true;
+    stopAutoVoyage();
     stopLogTicker();
+    sessionStorage.setItem(INTRO_SEEN_KEY, '1');
 
-    resetCurtainInlineTransforms();
-    if (helmZone) helmZone.setAttribute('aria-valuenow', '100');
+    if (voyageFill) voyageFill.style.transform = 'scaleX(1)';
+    if (sailStatusEl) sailStatusEl.textContent = t('introSailingNow');
+    renderLogTicker('19.8');
 
     shell.hidden = false;
-    stage.classList.add('is-parting');
+    shell.classList.remove('is-arrived');
+    shell.classList.add('is-arriving');
+
+    // Accelerate living ocean + propel steel bow forward ("Zarpando / Full Ahead")
+    ocean?.startSailAway(SAIL_TRANSITION_MS);
+    stage.classList.add('is-sailing-ahead');
 
     if (typeof onEnter === 'function') {
       onEnter({ role: targetRole, view: targetView });
     }
 
+    // Begin smooth workspace glide-in right as the ship surges forward out of the top frame
+    clearTimeout(arrivalTimer);
+    arrivalTimer = setTimeout(() => {
+      shell.classList.add('is-arrived');
+    }, 340);
+
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       document.documentElement.classList.add('avante-skip-intro');
       stage.classList.add('is-hidden');
+      shell.classList.remove('is-arriving', 'is-arrived');
       ocean?.pause();
-    }, 1280);
+    }, SAIL_TRANSITION_MS + 60);
   }
 
-  function onPointerDown(e) {
-    if (parted) return;
-    isDragging = true;
-    startX = e.clientX;
-    startY = e.clientY;
-    helmZone?.setPointerCapture?.(e.pointerId);
-  }
+  // Pause auto-departure softly only while hovering buttons so user never misses clicking Portal del Marino / ES-EN
+  const pauseAuto = () => { autoPaused = true; };
+  const resumeAuto = () => { autoPaused = false; autoLastMs = performance.now(); };
+  ctaRow?.addEventListener('pointerenter', pauseAuto);
+  ctaRow?.addEventListener('pointerleave', resumeAuto);
+  topActions?.addEventListener('pointerenter', pauseAuto);
+  topActions?.addEventListener('pointerleave', resumeAuto);
 
-  function onPointerMove(e) {
-    if (!isDragging || parted) return;
-    const dx = Math.abs(e.clientX - startX);
-    const dy = Math.abs(e.clientY - startY);
-    const dist = Math.max(dx, dy);
-    setDragProgress(dist);
-    if (dist >= DRAG_THRESHOLD_PX) {
-      triggerPartOcean(null, null);
+  // Instant forward sail on wheel scroll, swipe-up, or keyboard Enter/Space
+  let touchStartY = 0;
+  stage.addEventListener('touchstart', (e) => {
+    touchStartY = e.touches?.[0]?.clientY || 0;
+  }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    if (sailed) return;
+    const dy = touchStartY - (e.touches?.[0]?.clientY || 0);
+    if (dy > 34) triggerSailForward(null, null);
+  }, { passive: true });
+
+  stage.addEventListener('wheel', (e) => {
+    if (!sailed && Math.abs(e.deltaY) > 20) {
+      triggerSailForward(null, null);
     }
-  }
+  }, { passive: true });
 
-  function onPointerUp(e) {
-    if (!isDragging || parted) return;
-    const dx = Math.abs(e.clientX - startX);
-    const dy = Math.abs(e.clientY - startY);
-    const dist = Math.max(dx, dy);
-    isDragging = false;
-    if (dist < 8) {
-      triggerPartOcean(null, null);
-    } else if (dist < DRAG_THRESHOLD_PX) {
-      resetCurtainInlineTransforms();
-      if (helmZone) helmZone.setAttribute('aria-valuenow', '0');
-    }
-  }
-
-  function onKeyDown(e) {
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+  document.addEventListener('keydown', (e) => {
+    if (sailed || stage.classList.contains('is-hidden')) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const active = document.activeElement;
+      if (active && stage.contains(active) && active.tagName === 'BUTTON') return;
       e.preventDefault();
-      triggerPartOcean(null, null);
+      triggerSailForward(null, null);
     }
-  }
+  });
 
-  function onWheel(e) {
-    if (parted) return;
-    if (Math.abs(e.deltaY) > 22 || Math.abs(e.deltaX) > 22) {
-      triggerPartOcean(null, null);
-    }
-  }
-
-  helmZone?.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerUp);
-  helmZone?.addEventListener('keydown', onKeyDown);
-  stage.addEventListener('wheel', onWheel, { passive: true });
-
-  sailBtn?.addEventListener('click', () => triggerPartOcean('recruiter', 'dashboard'));
-  recruiterBtn?.addEventListener('click', () => triggerPartOcean('recruiter', 'dashboard'));
-  seafarerBtn?.addEventListener('click', () => triggerPartOcean('seafarer', 'crewPortal'));
-  skipBtn?.addEventListener('click', () => triggerPartOcean(null, null));
+  recruiterBtn?.addEventListener('click', () => triggerSailForward('recruiter', 'dashboard'));
+  seafarerBtn?.addEventListener('click', () => triggerSailForward('seafarer', 'crewPortal'));
+  skipBtn?.addEventListener('click', () => triggerSailForward(null, null));
 
   const showIntroNow = () => {
     clearTimeout(hideTimer);
-    parted = false;
-    isDragging = false;
+    clearTimeout(arrivalTimer);
+    stopAutoVoyage();
+    sailed = false;
+    autoPaused = false;
     document.documentElement.classList.remove('avante-skip-intro');
-    if (leftCurtain) {
-      leftCurtain.style.transition = 'none';
-      leftCurtain.style.transform = '';
-    }
-    if (rightCurtain) {
-      rightCurtain.style.transition = 'none';
-      rightCurtain.style.transform = '';
-    }
-    if (helmZone) helmZone.setAttribute('aria-valuenow', '0');
+    shell.classList.remove('is-arriving', 'is-arrived');
     syncIntroTexts();
-    stage.classList.remove('is-parting', 'is-hidden');
+    stage.classList.remove('is-sailing-ahead', 'is-hidden');
     void stage.offsetWidth;
-    resetCurtainInlineTransforms();
     getOcean().restartEntrance();
     startLogTicker();
     playEntranceChoreography();
+    startAutoVoyage();
   };
 
   const skipImmediately = () => {
     clearTimeout(hideTimer);
+    clearTimeout(arrivalTimer);
+    stopAutoVoyage();
     cancelAnimationFrame(revealRaf);
-    parted = true;
+    sailed = true;
     stopLogTicker();
     ocean?.pause();
-    resetCurtainInlineTransforms();
     document.documentElement.classList.add('avante-skip-intro');
     stage.classList.add('is-hidden');
+    stage.classList.remove('is-sailing-ahead');
+    shell.classList.remove('is-arriving', 'is-arrived');
     shell.hidden = false;
   };
 

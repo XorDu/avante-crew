@@ -401,11 +401,17 @@
 }
 
 .view-title {
-  font-size: clamp(1.35rem, 2vw, 1.625rem);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  font-family: var(--font-editorial);
+  font-size: clamp(1.65rem, 2.35vw, 2.15rem);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.08;
   color: var(--text-primary);
+}
+
+.view-title em {
+  font-style: italic;
+  color: var(--cerulean);
 }
 
 .view-subtitle {
@@ -446,17 +452,77 @@
 .masthead-photo-wrap {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
+
+.masthead-photo-frame {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 12px 30px rgba(10, 24, 43, 0.11);
+  background: #0A182B;
+}
+
+.masthead-bow-rule {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 4;
+  display: flex;
+}
+
+.masthead-bow-rule .r-cr { width: 34%; background: var(--crimson); }
+.masthead-bow-rule .r-ce { width: 66%; background: var(--cerulean); }
 
 .masthead-photo {
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 205px;
+  max-height: 212px;
   object-fit: cover;
-  object-position: center 25%;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
+  object-position: center 26%;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  display: block;
+}
+
+.masthead-photo-frame:hover .masthead-photo {
+  transform: scale(1.035);
+}
+
+.masthead-photo-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(10, 24, 43, 0.06) 0%, rgba(10, 24, 43, 0.10) 56%, rgba(10, 24, 43, 0.72) 100%);
+  pointer-events: none;
+}
+
+.masthead-photo-hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.masthead-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgba(10, 24, 43, 0.68);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .masthead-caption {
@@ -530,6 +596,7 @@
   background: var(--bg-panel);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
   margin-bottom: 20px;
   overflow: hidden;
 }
