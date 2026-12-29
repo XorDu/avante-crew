@@ -1,11 +1,11 @@
-// Raw WebGL1 Living-Ocean Cinemagraph Engine for AVANTE Crew
-// Primary path: synchronized left/right raw WebGL1 curtains running a dual-phase
-// seamless flowmap shader with hull-mask protection, foam shimmer, interactive
-// ripples, portrait crop bias, and gentle maritime heave/roll.
-// Resilient fallback: if WebGL is unavailable, loses context, or fails the
-// first-frame render health probe (e.g. headless SwiftShader), transparently
-// engages an identical dual-phase flowmap Canvas 2D engine with native 1344x756
-// masked steel-hull compositing.
+// Unified Raw WebGL1 Living-Ocean "Full Ahead / Zarpando" Engine for AVANTE Crew
+// Single seamless full-stage canvas (zero centerline seam, 50% less GPU/RAM than dual curtains).
+// Supports real-time forward acceleration (sailProgress 0 -> 1):
+//   - Ocean advection speed ramps smoothly 1.0x -> 3.4x monotonically (no jump/rewind)
+//   - Bow-wake foam surge intensifies organically along the cutting steel hull
+//   - Gentle camera forward push + upward vessel surge as the ship sails Full Ahead!
+// Resilient fallback: identical dual-phase flowmap Canvas 2D engine with native 1344x756
+// razor-sharp masked steel hull compositing if WebGL is unavailable or loses context.
 
 const PHOTO_SRC = './assets/media/ocean-bow-split.jpg';
 const MASK_SRC = './assets/media/ocean-bow-mask.png';
@@ -28,10 +28,10 @@ uniform sampler2D uPhoto;
 uniform sampler2D uMask;
 uniform vec2 uStageRes;
 uniform vec2 uImageRes;
-uniform float uHalf;
 uniform float uTime;
 uniform float uCropBiasY;
 uniform float uIntroZoom;
+uniform float uSail;
 uniform vec4 uRipples[4];
 
 varying vec2 vUv;
@@ -80,13 +80,15 @@ vec2 stageToImageUv(vec2 stageUv) {
     scale = vec2(viewAspect / imgAspect, 1.0);
   }
 
+  // Forward surge zoom during Full Ahead departure
+  float sailZoom = 1.0 + uSail * 0.11;
   float biasZoom = 1.0 - abs(uCropBiasY) * 2.15;
-  float heaveScale = 1.009 + 0.004 * sin(uTime * 0.48);
-  float totalZoom = max(1.0, heaveScale * uIntroZoom);
+  float heaveScale = 1.008 + 0.004 * sin(uTime * 0.48);
+  float totalZoom = max(1.0, heaveScale * uIntroZoom * sailZoom);
   scale *= (biasZoom / totalZoom);
 
-  // Subtle vessel roll (<= 0.22 deg) around bow-center pivot
-  float rollRad = 0.0038 * sin(uTime * 0.36 + 0.7);
+  // Subtle vessel roll dampens cleanly as ship builds Full Ahead headway
+  float rollRad = 0.0036 * sin(uTime * 0.36 + 0.7) * (1.0 - uSail * 0.75);
   float cr = cos(rollRad);
   float sr = sin(rollRad);
 
@@ -95,13 +97,15 @@ vec2 stageToImageUv(vec2 stageUv) {
   vec2 rotAr = vec2(ar.x * cr - ar.y * sr, ar.x * sr + ar.y * cr);
   vec2 rotCentered = vec2(rotAr.x / max(viewAspect, 0.001), rotAr.y);
 
-  float heaveY = 0.0018 * sin(uTime * 0.62);
-  vec2 uv = rotCentered * scale + vec2(0.5, 0.5 + uCropBiasY + heaveY);
+  // Forward vessel push: slightly pulls bow upward in frame as it accelerates ahead
+  float sailAdvanceY = uSail * 0.085;
+  float heaveY = 0.0018 * sin(uTime * 0.62) * (1.0 - uSail * 0.6);
+  vec2 uv = rotCentered * scale + vec2(0.5, 0.5 + uCropBiasY + heaveY + sailAdvanceY);
   return clamp(uv, vec2(0.002), vec2(0.998));
 }
 
 void main() {
-  vec2 stageUv = vec2(vUv.x * 0.5 + uHalf * 0.5, vUv.y);
+  vec2 stageUv = vUv;
   vec2 imgUv = stageToImageUv(stageUv);
 
   float hullMask = texture2D(uMask, imgUv).r;
@@ -126,20 +130,19 @@ void main() {
   float baseLuma = lumaOf(baseCol);
   float foamFactor = smoothstep(0.46, 0.80, baseLuma);
 
-  // Smooth continuous symmetry factor across x = 0.5 (zero centerline seam above bow)
   float smoothSide = clamp(dx * 22.0, -1.0, 1.0);
 
-  // Multi-octave organic ocean swell turbulence (continuous across centerline)
   vec2 swellCoord = imgUv * vec2(7.5, 9.0) - vec2(smoothSide * uTime * 0.14, uTime * 0.72);
   float n1 = fbm(swellCoord);
   float n2 = fbm(imgUv * vec2(12.0, 14.0) - vec2(-smoothSide * uTime * 0.11, uTime * 1.08) + vec2(3.7, 9.2));
   vec2 eddy = vec2(n1 - 0.5, n2 - 0.5);
 
-  // Downward ocean current (+v) + outward lateral bow-wake spread + organic eddies
-  float downSpeed = mix(0.075, 0.132, clamp(wakeBand * 0.85 + foamFactor * 0.45, 0.0, 1.0));
-  float spreadSpeed = smoothSide * (0.048 * wakeBand + 0.024 * foamFactor) * smoothstep(0.005, 0.045, absDx);
+  // Stronger downward rush & bow spray spread as uSail -> 1 (Full Ahead!)
+  float surgeBoost = 1.0 + uSail * 0.65;
+  float downSpeed = mix(0.075, 0.135, clamp(wakeBand * 0.85 + foamFactor * 0.45, 0.0, 1.0)) * surgeBoost;
+  float spreadSpeed = smoothSide * (0.048 * wakeBand + 0.026 * foamFactor) * smoothstep(0.005, 0.045, absDx) * surgeBoost;
   vec2 flow = vec2(spreadSpeed, downSpeed);
-  flow += eddy * mix(vec2(0.036, 0.044), vec2(0.050, 0.058), wakeBand);
+  flow += eddy * mix(vec2(0.036, 0.044), vec2(0.052, 0.060), wakeBand);
 
   // Interactive cursor/touch water ripples
   vec2 rippleDisp = vec2(0.0);
@@ -164,7 +167,6 @@ void main() {
     }
   }
 
-  // Dual-phase triangle-wave crossfade with spatial phase jitter (seamless endless loop)
   float cycleRate = 0.44;
   float phaseJitter = fbm(imgUv * 3.6) * 0.28;
   float p0 = fract(uTime * cycleRate + phaseJitter);
@@ -174,21 +176,21 @@ void main() {
   vec2 uv0 = clamp(imgUv - flow * (p0 - 0.5) + rippleDisp, vec2(0.002), vec2(0.998));
   vec2 uv1 = clamp(imgUv - flow * (p1 - 0.5) + rippleDisp, vec2(0.002), vec2(0.998));
 
-  // Hull-edge guard: never pull dark hull pixels into adjacent foam wake
   float m0 = texture2D(uMask, uv0).r;
   float m1 = texture2D(uMask, uv1).r;
   vec3 c0 = mix(texture2D(uPhoto, uv0).rgb, baseCol, smoothstep(0.16, 0.52, m0));
   vec3 c1 = mix(texture2D(uPhoto, uv1).rgb, baseCol, smoothstep(0.16, 0.52, m1));
   vec3 waterCol = mix(c0, c1, blend);
 
-  // Moving ocean-swell specular highlights & bright foam wake shimmer (continuous across x=0.5)
-  float swellWave = fbm(vec2(absDx * 11.0, imgUv.y * 15.0) - vec2(uTime * 0.18, uTime * 1.32));
-  float fineRipple = valueNoise(vec2(imgUv.x * 28.0, imgUv.y * 34.0) - vec2(smoothSide * uTime * 0.25, uTime * 2.2));
+  float swellWave = fbm(vec2(absDx * 11.0, imgUv.y * 15.0) - vec2(uTime * 0.18, uTime * 1.35));
+  float fineRipple = valueNoise(vec2(imgUv.x * 28.0, imgUv.y * 34.0) - vec2(smoothSide * uTime * 0.25, uTime * 2.25));
   float darkWaterMod = (swellWave - 0.48) * 0.22 + (fineRipple - 0.5) * 0.09;
 
   float waterLuma = lumaOf(waterCol);
   float liveFoam = smoothstep(0.50, 0.85, waterLuma);
-  float foamSparkle = (fineRipple - 0.46) * 0.26 * liveFoam + (swellWave - 0.5) * 0.14 * wakeBand;
+  // Subtle wake foam lift during Full Ahead acceleration
+  float sailFoamLift = uSail * wakeBand * 0.12;
+  float foamSparkle = (fineRipple - 0.46) * 0.26 * liveFoam + (swellWave - 0.5) * 0.15 * wakeBand + sailFoamLift;
 
   vec3 oceanTint = vec3(0.86, 0.96, 1.06);
   waterCol += oceanTint * (darkWaterMod * (1.0 - liveFoam * 0.65) + foamSparkle + rippleGlint);
@@ -250,7 +252,7 @@ function loadImage(src) {
   });
 }
 
-function createCurtainWebGL(canvas, halfIndex) {
+function createSingleWebGL(canvas) {
   const gl = canvas.getContext('webgl', {
     alpha: false,
     antialias: false,
@@ -280,21 +282,19 @@ function createCurtainWebGL(canvas, halfIndex) {
     gl,
     program,
     vbo,
-    halfIndex,
     textures: [],
     uPhoto: gl.getUniformLocation(program, 'uPhoto'),
     uMask: gl.getUniformLocation(program, 'uMask'),
     uStageRes: gl.getUniformLocation(program, 'uStageRes'),
     uImageRes: gl.getUniformLocation(program, 'uImageRes'),
-    uHalf: gl.getUniformLocation(program, 'uHalf'),
     uTime: gl.getUniformLocation(program, 'uTime'),
     uCropBiasY: gl.getUniformLocation(program, 'uCropBiasY'),
     uIntroZoom: gl.getUniformLocation(program, 'uIntroZoom'),
+    uSail: gl.getUniformLocation(program, 'uSail'),
     uRipples: gl.getUniformLocation(program, 'uRipples')
   };
 }
 
-// Smooth value noise for Canvas 2D twin flowmap engine
 function jsHash(ix, iy) {
   const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
   return n - Math.floor(n);
@@ -327,7 +327,6 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-// Twin Canvas2D Dual-Phase Flowmap Cinemagraph + Full-Res Masked Steel Hull
 function createCanvas2DFallback(photoImg, maskImg) {
   const W = 640;
   const H = 360;
@@ -347,7 +346,6 @@ function createCanvas2DFallback(photoImg, maskImg) {
   mskCtx.drawImage(maskImg, 0, 0, W, H);
   const mskPixels = mskCtx.getImageData(0, 0, W, H).data;
 
-  // Precompute native 1344x756 razor-sharp masked steel hull overlay
   const natW = photoImg.naturalWidth || 1344;
   const natH = photoImg.naturalHeight || 756;
   const hullCanvas = document.createElement('canvas');
@@ -366,12 +364,10 @@ function createCanvas2DFallback(photoImg, maskImg) {
 
   for (let i = 0; i < hullData.data.length; i += 4) {
     const m = natMaskData[i] / 255;
-    // Crisp interior hull, tight feathered outer waterline edge
     hullData.data[i + 3] = Math.round(smoothstep(0.28, 0.74, m) * 255);
   }
   hullCtx.putImageData(hullData, 0, 0);
 
-  // Precompute per-pixel water mask, flow vectors, wake band, and phase jitter LUT
   const maskF = new Float32Array(total);
   const flowX = new Float32Array(total);
   const flowY = new Float32Array(total);
@@ -404,12 +400,8 @@ function createCanvas2DFallback(photoImg, maskImg) {
       const n2 = jsFbm(u * 11.4 + 3.7, v * 13.0 + 9.2) - 0.5;
 
       const mixWake = Math.min(1, wakeBand * 0.85 + foam * 0.45);
-      const downPx = (0.078 + (0.138 - 0.078) * mixWake + n2 * 0.044) * H;
-      const spreadPx =
-        (sideSign * (0.048 * wakeBand + 0.024 * foam) * smoothstep(0.005, 0.045, absDx) + n1 * 0.036) * W;
-
-      flowX[idx] = spreadPx;
-      flowY[idx] = downPx;
+      flowX[idx] = (sideSign * (0.048 * wakeBand + 0.024 * foam) * smoothstep(0.005, 0.045, absDx) + n1 * 0.036) * W;
+      flowY[idx] = (0.078 + (0.138 - 0.078) * mixWake + n2 * 0.044) * H;
       jitter[idx] = jsFbm(u * 3.6, v * 3.6) * 0.28;
       wakeLut[idx] = wakeBand;
       foamLut[idx] = foam;
@@ -430,7 +422,6 @@ function createCanvas2DFallback(photoImg, maskImg) {
     const y0 = cy | 0;
     const i00 = y0 * W + x0;
 
-    // Hull-edge guard: avoid dragging dark steel hull pixels into water wake
     if (maskF[i00] > 0.26) {
       const f4 = fallbackIdx * 4;
       return [srcPixels[f4], srcPixels[f4 + 1], srcPixels[f4 + 2]];
@@ -457,18 +448,18 @@ function createCanvas2DFallback(photoImg, maskImg) {
     ];
   }
 
-  function renderWaterBuffer(elapsedSec, rippleBuf, stageAspect) {
-    const cycle = elapsedSec * 0.44;
-    const waveShiftY = elapsedSec * 1.45;
-    const waveShiftX = elapsedSec * 0.32;
+  function renderWaterBuffer(simSec, rippleBuf, stageAspect, sailP) {
+    const cycle = simSec * 0.44;
+    const waveShiftY = simSec * 1.48;
+    const waveShiftX = simSec * 0.32;
+    const surgeBoost = 1 + sailP * 0.65;
 
-    // Gather active interactive ripples
     const activeRipples = [];
     for (let r = 0; r < RIPPLE_COUNT; r++) {
       const b = r * 4;
       const strength = rippleBuf[b + 3];
       if (strength > 0.001) {
-        const age = Math.max(0, elapsedSec - rippleBuf[b + 2]);
+        const age = Math.max(0, simSec - rippleBuf[b + 2]);
         if (age < 2.2) {
           activeRipples.push({
             rx: rippleBuf[b] * W,
@@ -488,7 +479,6 @@ function createCanvas2DFallback(photoImg, maskImg) {
         const idx = rowOff + x;
         const p4 = idx * 4;
 
-        // Solid hull interior is overlaid at native 1344x756 on top — fast copy
         if (maskF[idx] > 0.92) {
           outData[p4] = srcPixels[p4];
           outData[p4 + 1] = srcPixels[p4 + 1];
@@ -523,8 +513,8 @@ function createCanvas2DFallback(photoImg, maskImg) {
           }
         }
 
-        const fx = flowX[idx];
-        const fy = flowY[idx];
+        const fx = flowX[idx] * surgeBoost;
+        const fy = flowY[idx] * surgeBoost;
         const o0 = p0 - 0.5;
         const o1 = p1 - 0.5;
 
@@ -536,19 +526,17 @@ function createCanvas2DFallback(photoImg, maskImg) {
         let g = c0[1] * ib + c1[1] * blend;
         let b = c0[2] * ib + c1[2] * blend;
 
-        // Traveling ocean-swell light modulation + white foam crest shimmer
-        // Continuous symmetric coordinates across x = W*0.5 prevent any centerline seam
         const cxDist = Math.abs(x - W * 0.5);
         const swell = Math.sin(wy * 2.0 + cxDist * 0.036 - waveShiftX) *
                       Math.cos(wy * 1.25 - (x - W * 0.5) * 0.024 + waveShiftX * 0.55);
-        const fine = Math.sin(y * 0.16 - elapsedSec * 4.2 + cxDist * 0.085);
+        const fine = Math.sin(y * 0.16 - simSec * 4.2 + cxDist * 0.085);
         const foam = foamLut[idx];
         const wake = wakeLut[idx];
 
-        const mod = swell * (13 + wake * 15) + fine * (5 + foam * 18) + rGlint;
-        r = r + mod * 0.88;
-        g = g + mod * 0.98;
-        b = b + mod * 1.08;
+        const mod = swell * (13 + wake * 15) + fine * (5 + foam * 18) + sailP * wake * 22 + rGlint;
+        r += mod * 0.88;
+        g += mod * 0.98;
+        b += mod * 1.08;
 
         outData[p4] = r < 0 ? 0 : r > 255 ? 255 : r;
         outData[p4 + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
@@ -560,10 +548,10 @@ function createCanvas2DFallback(photoImg, maskImg) {
     outCtx.putImageData(outImg, 0, 0);
   }
 
-  function paintCurtain(ctx2d, halfIndex, stageW, stageH, elapsedSec, cropBiasY, introZoom) {
+  function paintStage(ctx2d, stageW, stageH, simSec, cropBiasY, introZoom, sailP) {
     const cw = ctx2d.canvas.width;
     const ch = ctx2d.canvas.height;
-    const dprX = cw / Math.max(1, stageW * 0.5);
+    const dprX = cw / Math.max(1, stageW);
     const dprY = ch / Math.max(1, stageH);
 
     const viewAspect = stageW / Math.max(stageH, 1);
@@ -579,44 +567,46 @@ function createCanvas2DFallback(photoImg, maskImg) {
       drawW = stageH * imgAspect;
     }
 
+    const sailZoom = 1 + sailP * 0.11;
     const biasZoom = 1 / (1 - Math.abs(cropBiasY) * 2.15);
-    const heaveScale = 1.009 + 0.004 * Math.sin(elapsedSec * 0.48);
-    const totalScale = Math.max(1, heaveScale * introZoom * biasZoom);
-    const rollRad = 0.0038 * Math.sin(elapsedSec * 0.36 + 0.7);
-    const heaveY = 0.0018 * Math.sin(elapsedSec * 0.62) * drawH;
+    const heaveScale = 1.008 + 0.004 * Math.sin(simSec * 0.48);
+    const totalScale = Math.max(1, heaveScale * introZoom * biasZoom * sailZoom);
+    const rollRad = 0.0036 * Math.sin(simSec * 0.36 + 0.7) * (1 - sailP * 0.75);
+    const heaveY = 0.0018 * Math.sin(simSec * 0.62) * (1 - sailP * 0.6) * drawH;
+    const sailShiftY = sailP * 0.085 * drawH;
 
     ctx2d.save();
     ctx2d.setTransform(dprX, 0, 0, dprY, 0, 0);
     ctx2d.fillStyle = '#071322';
-    ctx2d.fillRect(0, 0, stageW * 0.5 + 1, stageH + 1);
+    ctx2d.fillRect(0, 0, stageW + 1, stageH + 1);
 
-    // Transform into full-stage centered coordinate space (shifted by -halfIndex * stageW/2)
-    ctx2d.translate(stageW * 0.5 - halfIndex * stageW * 0.5, stageH * 0.5);
+    ctx2d.translate(stageW * 0.5, stageH * 0.5);
     ctx2d.rotate(rollRad);
     ctx2d.scale(totalScale, totalScale);
 
-    const offsetY = -cropBiasY * drawH - heaveY;
+    const offsetY = -cropBiasY * drawH - heaveY - sailShiftY;
     ctx2d.imageSmoothingEnabled = true;
     ctx2d.imageSmoothingQuality = 'high';
 
-    // 1. Living flowing ocean water layer
     ctx2d.drawImage(outCanvas, -drawW * 0.5, -drawH * 0.5 + offsetY, drawW, drawH);
-    // 2. Native 1344x756 razor-sharp steel hull cutout on top
     ctx2d.drawImage(hullCanvas, -drawW * 0.5, -drawH * 0.5 + offsetY, drawW, drawH);
 
     ctx2d.restore();
   }
 
-  return { renderWaterBuffer, paintCurtain };
+  return { renderWaterBuffer, paintStage };
 }
 
-export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
+export function createOceanRenderer({ stage, oceanLayer }) {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  if (!stage || !leftCurtain || !rightCurtain || reducedMotion) {
+  const mountTarget = oceanLayer || stage;
+  if (!stage || !mountTarget || reducedMotion) {
     return {
       start() {},
       pause() {},
       restartEntrance() {},
+      startSailAway() {},
+      resetSail() {},
       destroy() {},
       isWebGLActive: () => false
     };
@@ -627,9 +617,15 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
   let running = false;
   let mode = 'none'; // 'webgl' | 'canvas2d'
   let rafId = 0;
-  let startMs = performance.now();
+
+  let lastFrameMs = performance.now();
   let entranceStartMs = performance.now();
-  let elapsedSec = 0;
+  let simTime = 0;
+  let sailActive = false;
+  let sailStartMs = 0;
+  let sailDurationMs = 1450;
+  let sailProgress = 0;
+
   let imgWidth = 1344;
   let imgHeight = 756;
 
@@ -637,93 +633,90 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
   let rippleCursor = 0;
   let lastPointerRippleMs = 0;
 
-  let leftCanvas = null;
-  let rightCanvas = null;
-  let webglContexts = [];
-  let ctx2dLeft = null;
-  let ctx2dRight = null;
+  let glCanvas = null;
+  let webglCtx = null;
+  let ctx2d = null;
   let fallbackEngine = null;
   let loadedPhoto = null;
   let loadedMask = null;
 
-  function mountFreshCanvases() {
+  function mountFreshCanvas() {
     stage.querySelectorAll('.ocean-gl-canvas').forEach((el) => el.remove());
-    const mk = (cls) => {
-      const c = document.createElement('canvas');
-      c.className = `ocean-gl-canvas ${cls}`;
-      c.setAttribute('aria-hidden', 'true');
-      return c;
-    };
-    leftCanvas = mk('ocean-gl-canvas-left');
-    rightCanvas = mk('ocean-gl-canvas-right');
-    leftCurtain.appendChild(leftCanvas);
-    rightCurtain.appendChild(rightCanvas);
+    const c = document.createElement('canvas');
+    c.className = 'ocean-gl-canvas';
+    c.setAttribute('aria-hidden', 'true');
+    mountTarget.appendChild(c);
+    glCanvas = c;
   }
 
   function disposeWebGL() {
-    for (const ctx of webglContexts) {
+    if (webglCtx) {
       try {
-        for (const tex of ctx.textures) ctx.gl.deleteTexture(tex);
-        ctx.gl.deleteBuffer(ctx.vbo);
-        ctx.gl.deleteProgram(ctx.program);
+        for (const tex of webglCtx.textures) webglCtx.gl.deleteTexture(tex);
+        webglCtx.gl.deleteBuffer(webglCtx.vbo);
+        webglCtx.gl.deleteProgram(webglCtx.program);
       } catch {
-        // ignore if context already lost
+        // ignore if context lost
       }
+      webglCtx = null;
     }
-    webglContexts = [];
   }
 
   function resize() {
-    if (!leftCanvas || !rightCanvas) return;
+    if (!glCanvas) return;
     const rect = stage.getBoundingClientRect();
     const stageW = Math.max(2, Math.round(rect.width || window.innerWidth));
     const stageH = Math.max(2, Math.round(rect.height || window.innerHeight));
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    const halfCssW = Math.max(1, Math.ceil(stageW * 0.5));
-    const backingW = Math.max(2, Math.round(halfCssW * dpr));
+    const backingW = Math.max(2, Math.round(stageW * dpr));
     const backingH = Math.max(2, Math.round(stageH * dpr));
 
-    for (const c of [leftCanvas, rightCanvas]) {
-      if (c.width !== backingW || c.height !== backingH) {
-        c.width = backingW;
-        c.height = backingH;
-      }
+    if (glCanvas.width !== backingW || glCanvas.height !== backingH) {
+      glCanvas.width = backingW;
+      glCanvas.height = backingH;
     }
-
-    if (mode === 'webgl') {
-      for (const ctx of webglContexts) {
-        ctx.gl.viewport(0, 0, backingW, backingH);
-      }
+    if (mode === 'webgl' && webglCtx) {
+      webglCtx.gl.viewport(0, 0, backingW, backingH);
     }
   }
 
   function activateCanvas2DFallback() {
     if (destroyed || !loadedPhoto || !loadedMask) return false;
     disposeWebGL();
-    mountFreshCanvases();
-    ctx2dLeft = leftCanvas.getContext('2d', { alpha: false });
-    ctx2dRight = rightCanvas.getContext('2d', { alpha: false });
-    if (!ctx2dLeft || !ctx2dRight) return false;
+    mountFreshCanvas();
+    ctx2d = glCanvas.getContext('2d', { alpha: false });
+    if (!ctx2d) return false;
 
     if (!fallbackEngine) {
       fallbackEngine = createCanvas2DFallback(loadedPhoto, loadedMask);
     }
     mode = 'canvas2d';
     resize();
-    leftCanvas.classList.add('is-ready');
-    rightCanvas.classList.add('is-ready');
+    glCanvas.classList.add('is-ready');
     stage.classList.add('has-webgl-ocean');
     return true;
   }
 
   function drawFrame(nowMs) {
     if (!ready || destroyed) return;
-    elapsedSec = (nowMs - startMs) * 0.001;
 
-    // Smooth breathe-in zoom 1.04 -> 1.0 over first 1.85s
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
+    lastFrameMs = nowMs;
+
+    if (sailActive) {
+      const raw = Math.min(1, Math.max(0, (nowMs - sailStartMs) / Math.max(1, sailDurationMs)));
+      // Smooth acceleration curve for Full Ahead surge
+      sailProgress = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+    } else {
+      sailProgress = 0;
+    }
+
+    // Monotonic water advection speedup (1.0x cruising -> 3.4x Full Ahead)
+    simTime += dt * (1.0 + 2.4 * sailProgress);
+
     const introProgress = Math.min(1, Math.max(0, (nowMs - entranceStartMs) / 1850));
     const easeOut = 1 - Math.pow(1 - introProgress, 3);
-    const introZoom = 1.0 + 0.04 * (1 - easeOut);
+    const introZoom = 1.0 + 0.045 * (1 - easeOut);
 
     const rect = stage.getBoundingClientRect();
     const stageW = Math.max(2, rect.width || window.innerWidth);
@@ -731,34 +724,29 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
     const aspect = stageW / stageH;
     const cropBiasY = aspect < 0.8 ? -0.032 : 0.0;
 
-    if (mode === 'webgl') {
-      for (const ctx of webglContexts) {
-        const { gl } = ctx;
-        if (gl.isContextLost()) {
-          if (activateCanvas2DFallback()) {
-            drawFrame(nowMs);
-          }
-          return;
-        }
-        gl.useProgram(ctx.program);
-        gl.uniform1i(ctx.uPhoto, 0);
-        gl.uniform1i(ctx.uMask, 1);
-        gl.uniform2f(ctx.uStageRes, stageW, stageH);
-        gl.uniform2f(ctx.uImageRes, imgWidth, imgHeight);
-        gl.uniform1f(ctx.uHalf, ctx.halfIndex);
-        gl.uniform1f(ctx.uTime, elapsedSec);
-        gl.uniform1f(ctx.uCropBiasY, cropBiasY);
-        gl.uniform1f(ctx.uIntroZoom, introZoom);
-        gl.uniform4fv(ctx.uRipples, rippleBuf);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (mode === 'webgl' && webglCtx) {
+      const { gl } = webglCtx;
+      if (gl.isContextLost()) {
+        if (activateCanvas2DFallback()) drawFrame(nowMs);
+        return;
       }
+      gl.useProgram(webglCtx.program);
+      gl.uniform1i(webglCtx.uPhoto, 0);
+      gl.uniform1i(webglCtx.uMask, 1);
+      gl.uniform2f(webglCtx.uStageRes, stageW, stageH);
+      gl.uniform2f(webglCtx.uImageRes, imgWidth, imgHeight);
+      gl.uniform1f(webglCtx.uTime, simTime);
+      gl.uniform1f(webglCtx.uCropBiasY, cropBiasY);
+      gl.uniform1f(webglCtx.uIntroZoom, introZoom);
+      gl.uniform1f(webglCtx.uSail, sailProgress);
+      gl.uniform4fv(webglCtx.uRipples, rippleBuf);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
     }
 
-    if (mode === 'canvas2d' && fallbackEngine && ctx2dLeft && ctx2dRight) {
-      fallbackEngine.renderWaterBuffer(elapsedSec, rippleBuf, aspect);
-      fallbackEngine.paintCurtain(ctx2dLeft, 0, stageW, stageH, elapsedSec, cropBiasY, introZoom);
-      fallbackEngine.paintCurtain(ctx2dRight, 1, stageW, stageH, elapsedSec, cropBiasY, introZoom);
+    if (mode === 'canvas2d' && fallbackEngine && ctx2d) {
+      fallbackEngine.renderWaterBuffer(simTime, rippleBuf, aspect, sailProgress);
+      fallbackEngine.paintStage(ctx2d, stageW, stageH, simTime, cropBiasY, introZoom, sailProgress);
     }
   }
 
@@ -777,6 +765,7 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
     if (destroyed || !ready) return;
     if (document.hidden || stage.classList.contains('is-hidden')) return;
     if (running) return;
+    lastFrameMs = performance.now();
     running = true;
     resize();
     rafId = requestAnimationFrame(loop);
@@ -790,7 +779,20 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
     }
   }
 
+  function resetSail() {
+    sailActive = false;
+    sailProgress = 0;
+  }
+
+  function startSailAway(durationMs = 1450) {
+    sailDurationMs = durationMs;
+    sailStartMs = performance.now();
+    sailActive = true;
+    start();
+  }
+
   function restartEntrance() {
+    resetSail();
     entranceStartMs = performance.now();
     start();
   }
@@ -806,7 +808,7 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
     const base = rippleCursor * 4;
     rippleBuf[base] = u;
     rippleBuf[base + 1] = v;
-    rippleBuf[base + 2] = (performance.now() - startMs) * 0.001;
+    rippleBuf[base + 2] = simTime;
     rippleBuf[base + 3] = strength;
     rippleCursor = (rippleCursor + 1) % RIPPLE_COUNT;
   }
@@ -839,22 +841,17 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('resize', onResize, { passive: true });
 
-  mountFreshCanvases();
-  const leftGL = createCurtainWebGL(leftCanvas, 0.0);
-  const rightGL = createCurtainWebGL(rightCanvas, 1.0);
-  if (leftGL && rightGL) {
-    webglContexts = [leftGL, rightGL];
+  mountFreshCanvas();
+  const singleGL = createSingleWebGL(glCanvas);
+  if (singleGL) {
+    webglCtx = singleGL;
     mode = 'webgl';
-    for (const ctx of webglContexts) {
-      ctx.canvas.addEventListener('webglcontextlost', (ev) => {
-        ev.preventDefault();
-        if (ready && mode === 'webgl') {
-          if (activateCanvas2DFallback()) {
-            drawFrame(performance.now());
-          }
-        }
-      });
-    }
+    glCanvas.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      if (ready && mode === 'webgl') {
+        if (activateCanvas2DFallback()) drawFrame(performance.now());
+      }
+    });
   }
 
   Promise.all([loadImage(PHOTO_SRC), loadImage(MASK_SRC)])
@@ -866,27 +863,22 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
       imgHeight = photoImg.naturalHeight || 756;
 
       let webglHealthy = false;
-      if (mode === 'webgl' && webglContexts.length === 2) {
-        for (const ctx of webglContexts) {
-          ctx.textures.push(uploadNpotTexture(ctx.gl, 0, photoImg));
-          ctx.textures.push(uploadNpotTexture(ctx.gl, 1, maskImg));
-        }
+      if (mode === 'webgl' && webglCtx) {
+        webglCtx.textures.push(uploadNpotTexture(webglCtx.gl, 0, photoImg));
+        webglCtx.textures.push(uploadNpotTexture(webglCtx.gl, 1, maskImg));
         ready = true;
         resize();
         drawFrame(performance.now());
 
-        // 1x1 pixel health probe: verify WebGL actually rasterized non-empty opaque output
-        const probeCtx = webglContexts[0];
         const px = new Uint8Array(4);
-        const cx = Math.max(0, Math.floor(probeCtx.canvas.width * 0.5));
-        const cy = Math.max(0, Math.floor(probeCtx.canvas.height * 0.5));
-        probeCtx.gl.readPixels(cx, cy, 1, 1, probeCtx.gl.RGBA, probeCtx.gl.UNSIGNED_BYTE, px);
-        webglHealthy = !probeCtx.gl.isContextLost() && px[3] > 200;
+        const cx = Math.max(0, Math.floor(webglCtx.canvas.width * 0.5));
+        const cy = Math.max(0, Math.floor(webglCtx.canvas.height * 0.5));
+        webglCtx.gl.readPixels(cx, cy, 1, 1, webglCtx.gl.RGBA, webglCtx.gl.UNSIGNED_BYTE, px);
+        webglHealthy = !webglCtx.gl.isContextLost() && px[3] > 200;
       }
 
       if (webglHealthy) {
-        leftCanvas.classList.add('is-ready');
-        rightCanvas.classList.add('is-ready');
+        glCanvas.classList.add('is-ready');
         stage.classList.add('has-webgl-ocean');
       } else {
         ready = true;
@@ -904,7 +896,6 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
       }
     })
     .catch(() => {
-      // Silent graceful fallback to underlying <img class="ocean-split-img">
       disposeWebGL();
       stage.querySelectorAll('.ocean-gl-canvas').forEach((el) => el.remove());
     });
@@ -924,6 +915,8 @@ export function createOceanRenderer({ stage, leftCurtain, rightCurtain }) {
     start,
     pause,
     restartEntrance,
+    startSailAway,
+    resetSail,
     destroy,
     isWebGLActive: () => ready && mode !== 'none'
   };

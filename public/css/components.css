@@ -59,11 +59,13 @@
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
   color: var(--btn-primary-ink);
+  box-shadow: 0 1px 2px rgba(10, 24, 43, 0.14);
 }
 
 .btn-primary:hover {
   background: var(--btn-primary-hover);
   border-color: var(--btn-primary-hover);
+  box-shadow: 0 4px 12px rgba(10, 24, 43, 0.18);
   text-decoration: none;
 }
 
@@ -71,11 +73,13 @@
   background: var(--cerulean);
   border-color: var(--cerulean);
   color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(0, 124, 163, 0.18);
 }
 
 .btn-cerulean:hover {
   background: var(--cerulean-hover);
   border-color: var(--cerulean-hover);
+  box-shadow: 0 4px 12px rgba(0, 124, 163, 0.24);
   text-decoration: none;
 }
 
@@ -226,17 +230,34 @@
   display: none;
 }
 
-/* Unified Hairline-Divided KPI Cells */
+/* Unified Hairline-Divided KPI Cells with Architectural Top Accents */
 .kpi-card {
-  padding: 16px 18px;
+  position: relative;
+  padding: 17px 19px 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   border: none;
+  border-top: 2px solid transparent;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
   border-right: 1px solid var(--border-hairline);
+  transition: background 0.18s ease;
+}
+
+.kpi-card:hover {
+  background: var(--bg-slate);
+}
+
+.kpi-card.kpi-accent-navy { border-top-color: var(--brand-ink); }
+.kpi-card.kpi-accent-emerald { border-top-color: var(--emerald); }
+.kpi-card.kpi-accent-cerulean { border-top-color: var(--cerulean); }
+.kpi-card.kpi-accent-crimson { border-top-color: var(--crimson); }
+
+[data-theme="night"] .kpi-card.kpi-accent-navy,
+[data-theme="dark"] .kpi-card.kpi-accent-navy {
+  border-top-color: #9CA3AF;
 }
 
 .kpi-card:last-child {
@@ -429,8 +450,30 @@
 
 .factor-fill {
   height: 100%;
-  background: var(--cerulean);
+  background: linear-gradient(90deg, var(--brand-ink), var(--cerulean));
   border-radius: 2px;
+  transform-origin: left center;
+  animation: barGrowX 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[data-theme="night"] .factor-fill,
+[data-theme="dark"] .factor-fill {
+  background: linear-gradient(90deg, #007CA3, #38BDF8);
+}
+
+@keyframes barGrowX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Animated SVG Sonar Gauge Arc */
+.sonar-gauge-arc {
+  animation: gaugeArcDraw 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gaugeArcDraw {
+  from { stroke-dashoffset: var(--gauge-circ, 175.9); }
+  to { stroke-dashoffset: var(--gauge-offset, 0); }
 }
 
 /* Vacancy Rows & Candidate Cards */
@@ -467,6 +510,16 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.candidate-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.candidate-card.is-top-match {
+  border-top: 2.5px solid var(--cerulean);
 }
 
 .candidate-head {
@@ -529,12 +582,24 @@
   min-width: 0;
   background: var(--bg-slate);
   border: 1px solid var(--border-hairline);
+  border-top: 2.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 10px;
   min-height: 360px;
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.kanban-col-stage-0 { border-top-color: #667085; }
+.kanban-col-stage-1 { border-top-color: var(--cerulean); }
+.kanban-col-stage-2 { border-top-color: var(--amber); }
+.kanban-col-stage-3 { border-top-color: var(--brand-ink); }
+.kanban-col-stage-4 { border-top-color: var(--emerald); }
+
+[data-theme="night"] .kanban-col-stage-3,
+[data-theme="dark"] .kanban-col-stage-3 {
+  border-top-color: #9CA3AF;
 }
 
 .kanban-col-head {
@@ -556,6 +621,28 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, transform 0.16s ease;
+}
+
+.kanban-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.kanban-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.kanban-card-actions .btn-sm {
+  padding: 4px 7px;
+  font-size: 11.5px;
+  min-height: 28px;
 }
 
 .star-row {
@@ -636,7 +723,29 @@
   display: none !important;
 }
 
-/* Vessel Countdown Bar */
+/* Vessel Countdown Bar & Fleet Cards */
+.fleet-card {
+  border-top: 2.5px solid var(--emerald);
+}
+
+.fleet-card.is-warning {
+  border-top-color: var(--amber);
+}
+
+.fleet-card.is-urgent {
+  border-top-color: var(--crimson);
+}
+
+.fleet-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+.fleet-card.is-urgent:hover { border-top-color: var(--crimson); }
+.fleet-card.is-warning:hover { border-top-color: var(--amber); }
+.fleet-card:not(.is-urgent):not(.is-warning):hover { border-top-color: var(--emerald); }
+
 .countdown-bar {
   height: 4px;
   border-radius: 2px;
@@ -649,6 +758,8 @@
   height: 100%;
   border-radius: 2px;
   background: var(--emerald);
+  transform-origin: left center;
+  animation: barGrowX 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .countdown-fill.urgent {
@@ -657,6 +768,154 @@
 
 .countdown-fill.warning {
   background: var(--amber);
+}
+
+/* Interactive Venezuela Maritime Corridor Panel (Fleet View) */
+.fleet-corridor-panel {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 20px;
+  align-items: center;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  border-top: 2.5px solid var(--cerulean);
+}
+
+.corridor-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.corridor-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  color: var(--cerulean);
+}
+
+.corridor-heading {
+  font-family: var(--font-editorial);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.corridor-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.corridor-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.corridor-pill {
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-slate);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.corridor-pill:hover {
+  border-color: var(--cerulean);
+  color: var(--text-primary);
+}
+
+.corridor-pill.is-active {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  font-weight: 600;
+}
+
+.corridor-map-box {
+  position: relative;
+  background: var(--bg-slate);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px 6px;
+  overflow: hidden;
+}
+
+.corridor-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.corridor-route-line {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 0;
+  animation: corridorRouteDraw 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes corridorRouteDraw {
+  from { stroke-dashoffset: 520; }
+  to { stroke-dashoffset: 0; }
+}
+
+.corridor-beacon-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: corridorBeaconPing 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes corridorBeaconPing {
+  0% { transform: scale(0.7); opacity: 0.85; }
+  80%, 100% { transform: scale(1.9); opacity: 0; }
+}
+
+.corridor-port-btn {
+  cursor: pointer;
+}
+
+.corridor-port-btn:hover .port-dot {
+  r: 6.5;
+}
+
+.corridor-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--text-secondary);
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
+.corridor-lbl-urgent {
+  fill: var(--crimson);
+}
+
+.corridor-lbl-active {
+  fill: var(--cerulean);
+}
+
+@media (max-width: 959px) {
+  .fleet-corridor-panel {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .factor-fill,
+  .countdown-fill,
+  .sonar-gauge-arc,
+  .corridor-route-line,
+  .corridor-beacon-ring {
+    animation: none !important;
+  }
 }
 
 /* Matrix Asymmetric 1.6fr 1fr Layout */

@@ -4,7 +4,27 @@ import { renderSonarGauge } from '../components/gauge.js';
 import { t, lang } from '../i18n.js';
 import { setState } from '../state.js';
 
-export async function renderDashboardView(root, { navigate, refreshShell }) {
+function animateKpiCounters(container) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const nodes = container.querySelectorAll('[data-count-to]');
+  if (!nodes.length) return;
+  const duration = 680;
+  const t0 = performance.now();
+
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    nodes.forEach((el) => {
+      const target = Number(el.dataset.countTo || 0);
+      const suffix = el.dataset.countSuffix || '';
+      el.textContent = `${Math.round(target * eased)}${suffix}`;
+    });
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+export async function renderDashboardView(root, { navigate }) {
   const es = lang() === 'es';
 
   const renderMasthead = () => `
@@ -20,8 +40,16 @@ export async function renderDashboardView(root, { navigate, refreshShell }) {
         </div>
       </div>
       <div class="masthead-photo-wrap">
-        <img src="./assets/media/avante-real-2.jpg" alt="${es ? 'Inspección operativa AVANTE Bureau Shipping en el Río Orinoco' : 'AVANTE Bureau Shipping operational vessel inspection'}" class="masthead-photo" />
-        <div class="masthead-caption mono">${es ? 'RÍO ORINOCO · INSPECCIÓN Y RELEVO DE FLOTA' : 'ORINOCO RIVER · FLEET INSPECTION & RELIEF'}</div>
+        <div class="masthead-photo-frame">
+          <div class="masthead-bow-rule" aria-hidden="true"><span class="r-cr"></span><span class="r-ce"></span></div>
+          <img src="./assets/media/avante-real-2.jpg" alt="${es ? 'Inspección operativa AVANTE Bureau Shipping en el Río Orinoco' : 'AVANTE Bureau Shipping operational vessel inspection'}" class="masthead-photo" />
+          <div class="masthead-photo-scrim" aria-hidden="true"></div>
+          <div class="masthead-photo-hud mono">
+            <span class="masthead-hud-pill"><span class="status-dot status-dot-live"></span> 08°21'N 62°43'W · ORINOCO</span>
+            <span class="masthead-hud-pill">${es ? 'FLOTA ACTIVA' : 'ACTIVE FLEET'}</span>
+          </div>
+        </div>
+        <div class="masthead-caption mono">${es ? 'RÍO ORINOCO · INSPECCIÓN Y RELEVO DE FLOTA AVANTE' : 'ORINOCO RIVER · AVANTE FLEET INSPECTION & RELIEF'}</div>
       </div>
     </section>
   `;
@@ -72,28 +100,30 @@ export async function renderDashboardView(root, { navigate, refreshShell }) {
       }
     }
 
+    const alertsTotal = (summary.expiringDocsCount || 0) + (summary.expiredDocsCount || 0);
+
     root.innerHTML = `
       ${renderMasthead()}
 
       <section class="kpi-grid">
-        <article class="kpi-card">
+        <article class="kpi-card kpi-accent-navy">
           <div class="kpi-top"><span>${esc(t('kpiTotalCrew'))}</span></div>
-          <div class="kpi-value">${total}</div>
+          <div class="kpi-value" data-count-to="${total}">${total}</div>
           <div class="kpi-foot mono">${summary.availableCount || 0} ${es ? 'Disponibles' : 'Available'} · ${summary.onboardCount || 0} ${es ? 'Embarcados' : 'Onboard'}</div>
         </article>
-        <article class="kpi-card">
+        <article class="kpi-card kpi-accent-emerald">
           <div class="kpi-top"><span>${esc(t('kpiReadyBoard'))}</span></div>
-          <div class="kpi-value" style="color:var(--emerald);">${readinessPct}%</div>
+          <div class="kpi-value" style="color:var(--emerald);" data-count-to="${readinessPct}" data-count-suffix="%">${readinessPct}%</div>
           <div class="kpi-foot mono">${readyCount} / ${total} ${es ? 'cumplen STCW + INEA' : 'STCW + INEA compliant'}</div>
         </article>
-        <article class="kpi-card">
+        <article class="kpi-card kpi-accent-cerulean">
           <div class="kpi-top"><span>${esc(t('kpiActiveVacancies'))}</span></div>
-          <div class="kpi-value" style="color:var(--cerulean);">${summary.activeVacancies || 0}</div>
+          <div class="kpi-value" style="color:var(--cerulean);" data-count-to="${summary.activeVacancies || 0}">${summary.activeVacancies || 0}</div>
           <div class="kpi-foot mono">${summary.vesselsCount || 0} ${es ? 'buques en operación' : 'active vessels'}</div>
         </article>
-        <article class="kpi-card">
+        <article class="kpi-card kpi-accent-crimson">
           <div class="kpi-top"><span>${esc(t('kpiAlertsDocs'))}</span></div>
-          <div class="kpi-value" style="color:var(--danger);">${(summary.expiringDocsCount || 0) + (summary.expiredDocsCount || 0)}</div>
+          <div class="kpi-value" style="color:var(--danger);" data-count-to="${alertsTotal}">${alertsTotal}</div>
           <div class="kpi-foot mono">${summary.expiringDocsCount || 0} ${es ? 'por vencer' : 'expiring'} · ${summary.expiredDocsCount || 0} ${es ? 'vencidos' : 'expired'}</div>
         </article>
       </section>
@@ -208,6 +238,8 @@ export async function renderDashboardView(root, { navigate, refreshShell }) {
         </div>
       </section>
     `;
+
+    animateKpiCounters(root);
 
     root.querySelector('#dash-cast-net')?.addEventListener('click', () => navigate('castNet'));
     root.querySelector('#dash-matrix')?.addEventListener('click', () => navigate('matrix'));

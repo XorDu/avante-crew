@@ -68,8 +68,8 @@ export async function renderPipelineView(root, { navigate }) {
           ${it.interviewDate ? `<div class="mono" style="font-size:11px;color:var(--amber);">${es ? 'Entrevista:' : 'Interview:'} ${fmtDate(it.interviewDate)}</div>` : ''}
           ${it.notes ? `<div style="font-size:11.5px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-hairline);">${esc(it.notes)}</div>` : ''}
 
-          <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border-hairline);">
-            <button type="button" class="btn btn-ghost btn-sm" data-edit-pipe="${esc(it.id)}">${es ? 'Notas / Cita' : 'Notes / Date'}</button>
+          <div class="kanban-card-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-edit-pipe="${esc(it.id)}">${es ? 'Notas' : 'Notes'}</button>
             <button type="button" class="btn btn-outline btn-sm" data-open-dossier="${esc(it.seafarerId || s.id)}">${es ? 'Ficha' : 'Dossier'}</button>
             ${wa ? `<a class="btn btn-whatsapp btn-sm" href="${esc(wa)}" target="_blank" rel="noopener">WA</a>` : ''}
           </div>
@@ -108,10 +108,10 @@ export async function renderPipelineView(root, { navigate }) {
         </div>
       ` : `
         <div class="kanban-board">
-          ${PIPELINE_STAGES.map((st) => {
+          ${PIPELINE_STAGES.map((st, idx) => {
             const count = items.filter((i) => i.stage === st.id).length;
             return `
-              <div class="kanban-col">
+              <div class="kanban-col kanban-col-stage-${idx}">
                 <div class="kanban-col-head">
                   <span>${esc(es ? st.labelEs : st.labelEn)}</span>
                   <span class="badge badge-neutral mono">${count}</span>
