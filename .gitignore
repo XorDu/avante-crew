@@ -1,0 +1,6 @@
+node_modules/
+server/db/*.db*
+graphify-out/
+dist-pages/
+.verify*
+*.log

@@ -1,0 +1,23 @@
+{
+  "name": "avante-crew",
+  "version": "1.0.0",
+  "description": "AVANTE Bureau Shipping — Plataforma Integral de Reclutamiento, Cumplimiento INEA/STCW y Gestión de Tripulaciones Marítimas (Cast a Net & Choose)",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/db/seed.js",
+    "test": "node --test tests/*.test.js",
+    "proposal:pdf": "python3 docs/generate_proposal_pdf.py"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "express": "^5.1.0",
+    "multer": "^2.0.0",
+    "pdfkit": "^0.16.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

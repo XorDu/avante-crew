@@ -1,0 +1,12 @@
+node_modules/
+graphify-out/
+*.db
+*.db-shm
+*.db-wal
+*.pdf
+*.png
+*.jpg
+*.webp
+*.mp4
+package-lock.json
+uploads/
