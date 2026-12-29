@@ -16,9 +16,22 @@
 }
 
 .intro-stage.is-hidden {
+  display: none;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Zero-flash pre-paint skip on same-tab reload */
+html.avante-skip-intro #intro-stage {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+html.avante-skip-intro #app-shell[hidden] {
+  display: flex !important;
 }
 
 /* Seamless 50% Living-Ocean Curtains (scrollbar-safe) */

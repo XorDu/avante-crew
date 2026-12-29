@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avante-crew-v6';
+const CACHE_NAME = 'avante-crew-v7';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
@@ -35,6 +35,7 @@ const STATIC_ASSETS = [
   './css/layout.css',
   './css/components.css',
   './css/mobile.css',
+  './js/intro-boot.js',
   './js/config.js',
   './js/i18n.js',
   './js/api.js',

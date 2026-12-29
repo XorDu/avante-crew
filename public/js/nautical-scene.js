@@ -95,7 +95,13 @@ export function initIntroScene({ onEnter }) {
     if (portFooter) portFooter.classList.add('intro-port-footer-sr');
   }
 
-  const ocean = createOceanRenderer({ stage, leftCurtain, rightCurtain });
+  let ocean = null;
+  function getOcean() {
+    if (!ocean) {
+      ocean = createOceanRenderer({ stage, leftCurtain, rightCurtain });
+    }
+    return ocean;
+  }
 
   // Ship's-log navigation state (Río Orinoco channel)
   let logStep = 0;
@@ -229,8 +235,9 @@ export function initIntroScene({ onEnter }) {
 
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
+      document.documentElement.classList.add('avante-skip-intro');
       stage.classList.add('is-hidden');
-      ocean.pause();
+      ocean?.pause();
     }, 1280);
   }
 
@@ -297,6 +304,7 @@ export function initIntroScene({ onEnter }) {
     clearTimeout(hideTimer);
     parted = false;
     isDragging = false;
+    document.documentElement.classList.remove('avante-skip-intro');
     if (leftCurtain) {
       leftCurtain.style.transition = 'none';
       leftCurtain.style.transform = '';
@@ -310,7 +318,7 @@ export function initIntroScene({ onEnter }) {
     stage.classList.remove('is-parting', 'is-hidden');
     void stage.offsetWidth;
     resetCurtainInlineTransforms();
-    ocean.restartEntrance();
+    getOcean().restartEntrance();
     startLogTicker();
     playEntranceChoreography();
   };
@@ -320,8 +328,9 @@ export function initIntroScene({ onEnter }) {
     cancelAnimationFrame(revealRaf);
     parted = true;
     stopLogTicker();
-    ocean.pause();
+    ocean?.pause();
     resetCurtainInlineTransforms();
+    document.documentElement.classList.add('avante-skip-intro');
     stage.classList.add('is-hidden');
     shell.hidden = false;
   };
