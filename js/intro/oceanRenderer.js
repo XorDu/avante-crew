@@ -1,22 +1,21 @@
-// True Dual-Phase Hydrodynamic Flowmap Ocean & Monumental Full-Ship Engine
-// Restores the exact living-water physics of the beloved original AVANTE bow intro (52c9bdb):
-//   - ZERO static/frozen surf overlays anywhere (100% of water & breaking waves flow continuously!)
-//   - WebGL1: Spatial-jittered dual-phase hydrodynamic flowmap with 2-octave curling eddies,
-//     bow-parting lateral velocity, traveling Atlantic swell specular light, foam sparkle,
-//     interactive touch/cursor water ripples, hull-side Kelvin rollers & twin-propeller stern vortices!
-//   - Canvas2D Fallback: Real per-pixel dual-phase flowmap advection buffer (skipping alpha=0 pixels
-//     for <2ms 60fps performance) + streaming photographic lacy foam crests & interactive ripples!
+// 3D Physical Water-Space Hydrodynamic Ocean & Monumental Full-Ship Wake Engine
+// ZERO PNG wave stickers (eliminates bow-surf-collar.png & foam-spray-atlas.png):
+//   - WebGL1: Single-texture (ocean-deep-tile.jpg) 100% water-space (waterPos) hydrodynamic shader
+//     with physical bow water displacement, 3D Kelvin wave slope relief & trough shading,
+//     exact vessel-full-top.png hull silhouette profile, emerald-turquoise subsurface aeration,
+//     5-scale photorealistic lacy cellular whitewater foam (zero symmetry, zero upward drag),
+//     hull-side boundary shear, violent twin-propeller stern cavitation & interactive ripples!
+//   - Canvas2D Fallback: Living dual-phase swirling deep ocean tile + 8 procedurally baked
+//     asymmetric lacy cellular sea-foam & emerald-turquoise aeration stamps (128x128)
+//     anchored 100% in water-space so wake trails naturally behind the sailing hull!
 
 import { createVesselPhysics } from './vesselPhysics.js';
 
 const OCEAN_TILE_SRC = './assets/media/ocean-deep-tile.jpg';
 const VESSEL_IMG_SRC = './assets/media/vessel-full-top.png';
-const BOW_SURF_SRC = './assets/media/bow-surf-collar.png';
-const FOAM_ATLAS_SRC = './assets/media/foam-spray-atlas.png';
 
 const MAX_DPR = 1.5;
 const RIPPLE_COUNT = 4;
-const COLLAR_ASPECT = 472 / 880;
 
 const VERT_SRC = `
 attribute vec2 aPos;
@@ -28,11 +27,13 @@ void main() {
 `;
 
 const FRAG_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 
 uniform sampler2D uOcean;
-uniform sampler2D uBowSurf;
-uniform sampler2D uFoamAtlas;
 uniform vec2 uStageRes;
 uniform float uTime;
 uniform float uOceanOffset;
@@ -51,7 +52,7 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-float valueNoise(vec2 p) {
+float vNoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
@@ -62,58 +63,80 @@ float valueNoise(vec2 p) {
   );
 }
 
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
+float fbm2(vec2 p) {
+  float v = 0.62 * vNoise(p);
   mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 3; i++) {
-    v += a * valueNoise(p);
-    p = rot * p * 2.03 + vec2(17.1, 31.7);
-    a *= 0.5;
-  }
+  v += 0.38 * vNoise(rot * p * 2.03 + vec2(17.1, 31.7));
   return v;
 }
 
-float lumaOf(vec3 c) {
-  return dot(c, vec3(0.299, 0.587, 0.114));
-}
+// Photorealistic 5-scale turbulent sea-foam & lacy cellular froth in water-space:
+// Returns vec4(frothDensity, lacyWeb, microSpray, clumpRelief)
+vec4 frothSample(vec2 p, vec2 warp) {
+  vec2 q = p + warp * 0.16;
+  float o1 = vNoise(q * 6.5);
 
-vec4 sampleClampedCollar(vec2 uv) {
-  if (uv.x <= 0.004 || uv.x >= 0.996 || uv.y <= 0.004 || uv.y >= 0.996) {
-    return vec4(0.0);
-  }
-  vec4 c = texture2D(uBowSurf, uv);
-  float edgeFade = smoothstep(0.004, 0.095, uv.y) * smoothstep(0.996, 0.88, uv.y)
-                 * smoothstep(0.004, 0.06, uv.x) * smoothstep(0.996, 0.94, uv.x);
-  c.a *= edgeFade;
-  return c;
+  vec2 r2 = vec2(0.80 * q.x - 0.60 * q.y, 0.60 * q.x + 0.80 * q.y) * 14.5 + vec2(11.7, 23.3) + vec2((o1 - 0.5) * 1.4);
+  float o2 = vNoise(r2);
+
+  vec2 r3 = vec2(0.60 * q.x + 0.80 * q.y, -0.80 * q.x + 0.60 * q.y) * 31.0 + vec2(37.1, 5.9) + vec2(-(o2 - 0.5) * 1.6, (o2 - 0.5) * 1.6);
+  float o3 = vNoise(r3);
+
+  vec2 r4 = vec2(0.80 * p.x - 0.60 * p.y, 0.60 * p.x + 0.80 * p.y) * 66.0 + vec2(19.4, 41.2) + vec2((o2 - 0.5) * 1.8, -(o3 - 0.5) * 1.8);
+  float o4 = vNoise(r4);
+
+  float o5 = vNoise(p * 132.0 + vec2(7.3 + o3 * 2.1, 15.8 - o3 * 2.1));
+  float o6 = vNoise(p * 224.0 + vec2(3.1 - o4 * 1.9, 19.7 + o4 * 1.9));
+
+  // High-frequency lacy cellular bubble-webbing (dark Atlantic holes poking through frothy strands)
+  float lace1 = 1.0 - abs(2.0 * o2 - 1.0);
+  float lace2 = 1.0 - abs(2.0 * o3 - 1.0);
+  float lace3 = 1.0 - abs(2.0 * o4 - 1.0);
+  float pockets = smoothstep(0.34, 0.78, o2 * 0.48 + o3 * 0.52);
+  float laceWeb = (lace1 * lace1 * 0.38 + lace2 * lace2 * 0.40 + lace3 * lace3 * 0.22) * (0.42 + 0.82 * o1) + o4 * 0.24 + o5 * 0.14;
+  laceWeb = mix(laceWeb, laceWeb * (0.55 + 0.68 * pockets), 0.58);
+
+  float froth = o1 * 0.23 + o2 * 0.23 + o3 * 0.22 + o4 * 0.18 + o5 * 0.09 + o6 * 0.05;
+  float relief = o2 * 0.30 + o3 * 0.34 + o4 * 0.24 + o5 * 0.12;
+  float spray = o4 * 0.34 + o5 * 0.40 + o6 * 0.26;
+  return vec4(froth, laceWeb, spray, relief);
 }
 
 void main() {
   float aspect = uStageRes.x / max(uStageRes.y, 1.0);
-  vec2 worldUv = vec2(vUv.x * aspect, vUv.y);
   float tileScale = aspect < 0.85 ? 1.48 : 1.15;
 
-  // Coordinates relative to monumental vessel center (isotropic world units)
+  // 1. Isotropic world & 100% WATER-SPACE coordinates (anchored stationary to moving sea!)
+  vec2 worldPos = vec2((vUv.x - 0.5) * aspect, vUv.y);
+  vec2 waterPos = vec2(worldPos.x, worldPos.y - uOceanOffset / tileScale);
+
+  // 2. Vessel-relative isotropic coordinates & exact hull silhouette (vessel-full-top.png 302x1213)
   vec2 rel = vec2((vUv.x - uBoatPos.x) * aspect, vUv.y - uBoatPos.y);
-  float boatWWorld = max(0.02, uBoatSize.x * aspect);
-  float boatHWorld = max(0.10, uBoatSize.y);
-  float halfW = boatWWorld * 0.44;
-  float halfL = boatHWorld * 0.492;
-  float absX = abs(rel.x);
+  float boatW = max(0.02, uBoatSize.x * aspect);
+  float boatH = max(0.10, uBoatSize.y);
+  float halfW = boatW * 0.422;
+  float halfL = boatH * 0.492;
+
+  // Beam-width normalized coordinates (identical wake proportions on desktop & mobile!)
+  float xB = rel.x / boatW;
+  float absXB = abs(xB);
+  float sideSign = rel.x >= 0.0 ? 1.0 : -1.0;
+  float smoothSide = clamp(xB / 0.14, -1.0, 1.0);
+
   float distFromBow = rel.y + halfL;
   float distBehindStern = rel.y - halfL;
-  float smoothSide = clamp((rel.x / max(0.02, boatWWorld)) * 9.0, -1.0, 1.0);
+  float sBow = distFromBow / boatW;
+  float sStern = distBehindStern / boatW;
 
-  // Flared bow-to-stern hull profile matching vessel-full-top.png
-  float bowFrac = clamp(distFromBow / max(0.05, halfL * 0.56), 0.0, 1.0);
-  float hullEdgeX = halfW * pow(smoothstep(0.0, 1.0, bowFrac), 0.72);
-  float sternFrac = clamp((halfL - rel.y) / max(0.05, halfL * 0.22), 0.0, 1.0);
-  hullEdgeX *= pow(smoothstep(0.0, 1.0, sternFrac), 0.45);
-  float distFromHull = max(0.0, absX - hullEdgeX);
-  float wakeBand = smoothstep(-0.08, 0.14, distFromBow) * exp(-distFromHull * (5.2 / max(0.25, boatWWorld)));
+  float bowFrac = clamp(distFromBow / max(0.04, boatH * 0.272), 0.0, 1.0);
+  float bowSmooth = bowFrac * bowFrac * (3.0 - 2.0 * bowFrac);
+  float bowShape = pow(max(0.0001, mix(bowFrac, bowSmooth, 0.35)), 0.74) * step(0.0001, bowFrac);
+  float sternFrac = clamp((halfL - rel.y) / max(0.04, boatH * 0.135), 0.0, 1.0);
+  float sternShape = mix(0.41, 1.0, pow(max(0.0001, sternFrac), 0.55) * step(0.0001, sternFrac));
+  float hullEdgeB = 0.422 * bowShape * sternShape;
+  float dOut = absXB - hullEdgeB;
 
-  // Interactive cursor/touch water ripples (exact 52c9bdb ring wave physics!)
+  // 3. Interactive cursor/touch water ripples
   vec2 rippleDisp = vec2(0.0);
   float rippleGlint = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -130,180 +153,259 @@ void main() {
         float decay = exp(-age * 1.85) * exp(-dist * 3.8) * rp.w;
         vec2 dir = dist > 0.0005 ? (d / dist) : vec2(0.0);
         rippleDisp += dir * (wave * ring * decay * 0.014);
-        rippleGlint += wave * ring * decay * 0.10;
+        rippleGlint += wave * ring * decay * 0.11;
       }
     }
   }
 
   // =========================================================================
-  // 1. LIVING DEEP OCEAN — TRUE 52c9bdb DUAL-PHASE HYDRODYNAMIC FLOWMAP!
-  //    (Continuous curling eddies, outward bow parting, ZERO rigid treadmill!)
+  // A. LIVING DEEP OCEAN + HYDRODYNAMIC BOW DISPLACEMENT + 3D SWELL RELIEF
   // =========================================================================
-  vec2 seaBaseUv = worldUv * tileScale - vec2(0.0, uOceanOffset);
-  float en1 = fbm(worldUv * vec2(6.8, 8.2) - vec2(smoothSide * uFlowTime * 0.22, uFlowTime * 1.15));
-  float en2 = fbm(worldUv * vec2(11.2, 13.0) - vec2(-smoothSide * uFlowTime * 0.17, uFlowTime * 1.65) + vec2(3.7, 9.2));
-  vec2 oceanEddy = vec2(en1 - 0.5, en2 - 0.5);
+  float sw1 = fbm2(vec2(waterPos.x * 4.8 + 0.14 * sin(uFlowTime * 0.22), waterPos.y * 5.4 - uFlowTime * 0.16));
+  float sw2 = fbm2(vec2(waterPos.x * 9.2 + 4.3, waterPos.y * 10.0 - uFlowTime * 0.24 + 2.7));
+  vec2 eddy = vec2(sw1 - 0.5, sw2 - 0.5);
 
-  float seaSpread = smoothSide * (0.065 * wakeBand) * smoothstep(0.005, 0.06, absX);
-  float seaDown = mix(0.085, 0.155, clamp(wakeBand * 0.9, 0.0, 1.0));
-  vec2 seaFlow = vec2(seaSpread, seaDown) + oceanEddy * mix(vec2(0.048, 0.056), vec2(0.072, 0.082), wakeBand);
+  // Physical hydrodynamic bow displacement & stern suction
+  float bowPushEnv = smoothstep(-0.20, 0.18, sBow) * (1.0 - smoothstep(0.95, 2.0, sBow)) * exp(-max(0.0, dOut) * 2.4);
+  float sternPullEnv = smoothstep(-0.08, 0.22, sStern) * exp(-max(0.0, sStern) * 0.65) * exp(-absXB * 2.0);
+  vec2 hydroDisp = vec2(
+    -smoothSide * bowPushEnv * 0.072 + smoothSide * sternPullEnv * 0.024,
+    -bowPushEnv * 0.032
+  );
 
-  float seaJitter = fbm(worldUv * 3.4) * 0.30;
-  float sp0 = fract(uFlowTime * 0.52 + seaJitter);
-  float sp1 = fract(uFlowTime * 0.52 + seaJitter + 0.5);
+  vec2 seaBaseUv = vec2(worldPos.x, worldPos.y) * tileScale - vec2(0.0, uOceanOffset) + hydroDisp * tileScale + rippleDisp * 1.25;
+  vec2 seaFlow = eddy * 0.050 + vec2(smoothSide * bowPushEnv * 0.042, 0.032);
+  float seaJit = sw1 * 0.35;
+  float sp0 = fract(uFlowTime * 0.34 + seaJit);
+  float sp1 = fract(sp0 + 0.5);
   float sBlend = abs(sp0 * 2.0 - 1.0);
 
-  vec2 suv0 = seaBaseUv - seaFlow * (sp0 - 0.5) + rippleDisp * 1.2;
-  vec2 suv1 = seaBaseUv - seaFlow * (sp1 - 0.5) + rippleDisp * 1.2;
-  vec3 oceanCol = mix(texture2D(uOcean, suv0).rgb, texture2D(uOcean, suv1).rgb, sBlend);
+  vec3 o0 = texture2D(uOcean, seaBaseUv - seaFlow * (sp0 - 0.5)).rgb;
+  vec3 o1 = texture2D(uOcean, seaBaseUv - seaFlow * (sp1 - 0.5)).rgb;
+  vec3 oceanCol = mix(o0, o1, sBlend);
+  float oceanLuma = dot(oceanCol, vec3(0.299, 0.587, 0.114));
 
-  // Moving ocean-swell specular highlights & fine wave chop (exact 52c9bdb look!)
-  float swellWave = fbm(vec2(absX * 10.5, worldUv.y * 13.5) - vec2(uFlowTime * 0.26, uFlowTime * 1.85));
-  float fineRipple = valueNoise(vec2(worldUv.x * 26.0, worldUv.y * 32.0) - vec2(smoothSide * uFlowTime * 0.35, uFlowTime * 3.1));
-  float darkWaterMod = (swellWave - 0.48) * 0.25 + (fineRipple - 0.5) * 0.10;
-  vec3 oceanTint = vec3(0.86, 0.96, 1.06);
-  oceanCol += oceanTint * (darkWaterMod + rippleGlint);
-  oceanCol = clamp(oceanCol * (1.0 + (swellWave - 0.5) * 0.16), 0.0, 1.0);
+  // Ambient 3D ocean swell slope lighting & fine wind chop (100% asymmetric!)
+  float swellH0 = fbm2(vec2(waterPos.x * 7.5 + eddy.x * 0.45, waterPos.y * 8.8 + eddy.y * 0.45 - uFlowTime * 0.20));
+  float swellH1 = fbm2(vec2(waterPos.x * 7.5 + 0.13 + eddy.x * 0.45, waterPos.y * 8.8 - 0.11 + eddy.y * 0.45 - uFlowTime * 0.20));
+  float ambientSlope = (swellH1 - swellH0) * 2.4;
+  float fineChop = vNoise(vec2(waterPos.x * 26.0 + eddy.x * 1.1, waterPos.y * 28.0 - uFlowTime * 0.85));
+  oceanCol *= (0.92 + (swellH0 - 0.48) * 0.28);
+  oceanCol += vec3(0.24, 0.34, 0.40) * (ambientSlope * 0.22 + (fineChop - 0.5) * 0.08 + rippleGlint);
 
-  // Soft directional water shadow cast toward port-aft
+  // Soft directional hull shadow cast toward port-aft
   vec2 shRel = rel + vec2(halfW * 0.22, -halfW * 0.10);
   float shDistBow = shRel.y + halfL;
-  float shBowFrac = clamp(shDistBow / max(0.05, halfL * 0.56), 0.0, 1.0);
-  float shHalf = halfW * pow(smoothstep(0.0, 1.0, shBowFrac), 0.72);
-  float shadowMask = (1.0 - smoothstep(0.86, 1.18, abs(shRel.x) / max(0.01, shHalf)))
+  float shBowFrac = clamp(shDistBow / max(0.04, boatH * 0.272), 0.0, 1.0);
+  float shEdge = halfW * pow(max(0.0001, shBowFrac), 0.72) * step(0.0001, shBowFrac);
+  float shSternFrac = clamp((halfL - shRel.y) / max(0.04, boatH * 0.135), 0.0, 1.0);
+  shEdge *= mix(0.41, 1.0, pow(max(0.0001, shSternFrac), 0.55) * step(0.0001, shSternFrac));
+  float shadowMask = (1.0 - smoothstep(0.84, 1.24, abs(shRel.x) / max(0.01, shEdge)))
                    * smoothstep(-0.02, 0.05, shDistBow)
-                   * (1.0 - smoothstep(halfL * 0.96, halfL * 1.04, shRel.y));
-  oceanCol *= (1.0 - shadowMask * 0.40);
+                   * (1.0 - smoothstep(halfL * 0.96, halfL * 1.05, shRel.y));
+  oceanCol *= (1.0 - shadowMask * 0.46);
 
   // =========================================================================
-  // 2. TRUE 52c9bdb FLOWMAP HULL-SIDE KELVIN WAKE & TWIN-PROPELLER STERN BOIL
-  //    (Spatial-jittered dual-phase turbulent flow on photographic foam — ZERO static!)
+  // B. 3D KELVIN WAVE RELIEF + 4 HYDRODYNAMIC ENERGY ZONES + LACY CELLULAR FOAM
+  //    (Branch cleanly so open ocean outside wake bounds skips heavy foam math!)
   // =========================================================================
-  float wakeAlpha = 0.0;
-  vec3 wakeRgb = vec3(0.88, 0.96, 1.0);
-  if (distFromBow > 0.02) {
-    float aft = max(0.0, distFromBow);
-    float wJitter = fbm(vec2(absX * 6.5, rel.y * 5.2)) * 0.34;
-    float wp0 = fract(uFlowTime * 0.72 + wJitter);
-    float wp1 = fract(uFlowTime * 0.72 + wJitter + 0.5);
-    float wBlend = abs(wp0 * 2.0 - 1.0);
+  float mobileTight = aspect < 0.85 ? 0.74 : 1.0;
+  float sPos = max(0.0, sBow);
+  float wakeReachB = (0.98 + 0.44 * pow(max(0.0001, sPos), 0.72)) * mobileTight;
+  bool inWake = (sBow > -0.28) && (absXB < wakeReachB || (sStern > -0.15 && absXB < (0.85 + max(0.0, sStern) * 0.30) * mobileTight));
 
-    vec2 wFlow = vec2(smoothSide * 0.16, 0.42) + oceanEddy * vec2(0.18, 0.22);
-    vec2 baseF = vec2(absX * 2.8, rel.y * 2.0 - uOceanOffset * 2.6);
-    vec2 fUv0 = fract(baseF - wFlow * (wp0 - 0.5) + rippleDisp * 1.4) * 0.48 + vec2(0.01, 0.51);
-    vec2 fUv1 = fract(baseF - wFlow * (wp1 - 0.5) + rippleDisp * 1.4) * 0.48 + vec2(0.51, 0.51);
+  if (inWake) {
+    float invBeam = 1.0 / max(0.24, boatW);
+    vec2 wp = waterPos * invBeam;
 
-    vec4 fw0 = texture2D(uFoamAtlas, fUv0);
-    vec4 fw1 = texture2D(uFoamAtlas, fUv1);
-    vec4 fw = mix(fw0, fw1, wBlend);
+    // Asymmetric multi-scale water-space warp (NEVER abs(x)!)
+    float warpX = fbm2(wp * 2.2 + vec2(1.3, -0.7)) - 0.5;
+    float warpY = fbm2(wp * 2.2 + vec2(7.9, 4.2)) - 0.5;
+    vec2 warp = vec2(warpX, warpY);
+    float fineWarp = vNoise(wp * 5.8 + warp * 1.4) - 0.5;
 
-    // Organic undulating Kelvin wake arms & cargo-hold hull-side turbulence
-    float edgeWarp = oceanEddy.x * (0.045 + aft * 0.085);
-    float outsideHull = max(0.0, absX - hullEdgeX * 0.92);
-    float kelvinX = hullEdgeX * 1.04 + aft * 0.24 + edgeWarp;
-    float armWidth = boatWWorld * 0.16 + aft * 0.12;
-    float armEnv = exp(-pow((absX - kelvinX) / max(0.02, armWidth), 2.0))
-                 * smoothstep(0.08, 0.28, aft)
-                 * exp(-aft * (0.72 - uWakePower * 0.24));
-    float hullRub = exp(-pow(outsideHull / (boatWWorld * 0.15 + aft * 0.02), 2.0))
-                  * smoothstep(0.10, 0.28, aft)
-                  * (1.0 - smoothstep(halfL * 1.92, halfL * 2.08, aft));
+    // Local bounded dual-phase boiling & outward curl ON TOP OF waterPos
+    float bowZone = smoothstep(-0.14, 0.10, sBow) * (1.0 - smoothstep(1.15, 2.20, sBow));
+    float sternZone = smoothstep(-0.06, 0.12, sStern);
+    float localOut = smoothSide * (0.20 * bowZone + 0.08 * (1.0 - bowZone) + 0.10 * sternZone * sin(sStern * 5.0 + warpY * 6.0));
+    vec2 localFlow = vec2(
+      localOut * (0.78 + 0.40 * uWakePower) + warpX * 0.22,
+      0.05 + warpY * 0.20 + sternZone * 0.14 * (0.5 + uPropWash)
+    );
 
-    // Emerald-turquoise subsurface aerated glow next to steel hull
-    float turq = (armEnv * 0.45 + hullRub * 0.58) * (0.38 + uWakePower * 0.36);
-    oceanCol = mix(oceanCol, vec3(0.15, 0.48, 0.56), clamp(turq * 0.48, 0.0, 0.42));
+    float fJit = (warpX + 0.5) * 0.36 + (fineWarp + 0.5) * 0.24;
+    float fp0 = fract(uFlowTime * 0.46 + fJit);
+    float fp1 = fract(fp0 + 0.5);
+    float fBlend = abs(fp0 * 2.0 - 1.0);
 
-    float envMask = clamp(armEnv * (0.90 + uWakePower * 0.55) + hullRub * (0.82 + uWakePower * 0.45), 0.0, 1.0);
-    wakeAlpha = clamp(envMask * fw.a * 1.45, 0.0, 0.94);
-    wakeRgb = mix(vec3(0.24, 0.58, 0.66), max(fw.rgb, vec3(0.86, 0.95, 0.99)), smoothstep(0.16, 0.62, fw.a));
+    // Uniform water-space coordinates (ZERO spatially-varying scale pinch!)
+    vec2 foamCoord = vec2(wp.x * 1.08, wp.y * 0.94) + rippleDisp * 1.4;
+    vec4 fs0 = frothSample(foamCoord - localFlow * (fp0 - 0.5), warp);
+    vec4 fs1 = frothSample(foamCoord - localFlow * (fp1 - 0.5), warp);
+    vec4 fs = mix(fs0, fs1, fBlend);
+    float froth = fs.x;
+    float laceWeb = fs.y;
+    float microSpray = fs.z;
+    float frothRelief = fs.w;
+
+    float photoBreak = (oceanLuma - 0.17) * 0.60;
+    float litSample = vNoise(vec2((foamCoord.x + 0.018) * 14.5 + 11.7, (foamCoord.y - 0.018) * 14.5 + 23.3));
+    float foamBumpLit = clamp(0.50 + (frothRelief - litSample) * 2.1 + (microSpray - 0.5) * 0.48, 0.0, 1.0);
+
+    // --- 3D KELVIN WAVE ELEVATION & BREAKING CREST GEOMETRY ---
+    float edgeWarp = (warpX * 0.11 + fineWarp * 0.075) * (0.75 + 0.42 * min(sPos, 2.2)) * mobileTight;
+    float kelvinCenterB = hullEdgeB + (0.12 + 0.25 * pow(max(0.0001, sPos), 0.73)) * mobileTight + edgeWarp;
+    float dFromCrest = absXB - kelvinCenterB;
+
+    float crestW = (0.082 + 0.062 * pow(max(0.0001, sPos), 0.56) + 0.022 * uWakePower) * mobileTight;
+    float primaryRoller = exp(-pow(dFromCrest / max(0.01, crestW), 2.0))
+                        * smoothstep(-0.04, 0.14, sBow)
+                        * exp(-sPos * (0.56 - 0.14 * uWakePower));
+
+    // Diverging echelon Kelvin wavelets (2-3 feathered angled crests behind bow!)
+    float echelonPhase = (absXB - hullEdgeB) * (15.5 / mobileTight) - sPos * 5.6 + warpX * 4.2 + fineWarp * 2.4;
+    float echelonMask = smoothstep(0.35, 1.10, sBow)
+                      * smoothstep(0.05, 0.18, dOut)
+                      * exp(-max(0.0, absXB - kelvinCenterB - 0.04 * mobileTight) * (4.8 / mobileTight))
+                      * exp(-sPos * 0.48);
+    float echelonWave = sin(echelonPhase) * echelonMask;
+    float echelonSlope = cos(echelonPhase) * echelonMask;
+
+    // 3D Wave Slope Lighting & Trough Shadowing BEFORE foam!
+    float rollerSlope = (-2.0 * dFromCrest / max(0.0004, crestW * crestW)) * primaryRoller * sideSign;
+    float outerTrough = exp(-pow((dFromCrest - crestW * 1.18) / max(0.01, crestW * 0.70), 2.0))
+                      * smoothstep(-0.02, 0.20, sBow) * exp(-sPos * 0.48);
+    float innerTrough = exp(-pow((dFromCrest + crestW * 0.90) / max(0.01, crestW * 0.62), 2.0))
+                      * smoothstep(0.45, 1.15, sBow) * exp(-sPos * 0.40) * smoothstep(0.04, 0.14, dOut);
+
+    oceanCol *= (1.0 - outerTrough * 0.38 - innerTrough * 0.28);
+    float lightWave = clamp((rollerSlope * 0.11 * (0.45 + 0.55 * sideSign) + echelonSlope * 0.26) * (0.55 + 0.55 * froth), -0.24, 0.48);
+    oceanCol += vec3(0.26, 0.44, 0.54) * max(0.0, lightWave);
+    oceanCol *= (1.0 + min(0.0, lightWave) * 0.60);
+
+    // =========================================================================
+    // C. 4 HYDRODYNAMIC ENERGY ZONES
+    // =========================================================================
+    float bowFlareEnv = smoothstep(-0.04, 0.08, sBow) * (1.0 - smoothstep(0.82, 1.38, sBow));
+    float bowProg11 = clamp(sPos / 1.1, 0.0, 1.0);
+    float bowProg112 = clamp(sPos / 1.12, 0.0, 1.0);
+    float bowProg118 = clamp(sPos / 1.18, 0.0, 1.0);
+
+    // Zone 1A: Translucent Emerald-Turquoise sheer water wall hugging crimson bow
+    float tealBandW = (0.125 + 0.072 * pow(max(0.0001, bowProg11), 0.72)) * mobileTight;
+    float bowTealCollar = exp(-pow(max(0.0, dOut - 0.01) / max(0.01, tealBandW), 2.0))
+                        * bowFlareEnv * smoothstep(-0.03, 0.01, dOut);
+
+    // Zone 1B: Bow stem splash + curling whitewater breaker roller
+    float stemDist = length(vec2((xB / mobileTight) * 1.449, (sBow - 0.02) * 1.35));
+    float stemBurst = exp(-pow(stemDist / max(0.02, 0.135 + 0.035 * uWakePower + warpX * 0.04), 2.0));
+
+    float rollerCenter = (0.088 + 0.148 * pow(max(0.0001, bowProg112), 0.80)) * mobileTight
+                       + (warpX * 0.058 + fineWarp * 0.045) * mobileTight;
+    float rollerWidth = (0.068 + 0.058 * pow(max(0.0001, bowProg112), 0.68) + 0.022 * uWakePower) * mobileTight;
+    float innerTealWindow = smoothstep(0.020 * mobileTight, 0.095 * mobileTight, dOut);
+    float bowBreakerRoller = exp(-pow((dOut - rollerCenter) / max(0.01, rollerWidth), 2.0))
+                           * bowFlareEnv * mix(1.0, 0.50 + 0.50 * innerTealWindow, smoothstep(0.10, 0.36, sBow));
+
+    // Zone 1C: Scalloped billowing lacy outer apron
+    float lobeMod = vNoise(wp * 3.8 + warp * 1.25);
+    float apronReach = (0.16 + 0.30 * pow(max(0.0001, bowProg118), 0.68)) * mobileTight
+                     + (lobeMod - 0.42) * 0.26 * mobileTight + fineWarp * 0.08 * mobileTight;
+    float bowOuterApron = smoothstep(apronReach + 0.17 * mobileTight, apronReach - 0.09 * mobileTight, dOut)
+                        * smoothstep(0.04 * mobileTight, 0.14 * mobileTight, dOut)
+                        * smoothstep(0.01, 0.15, sBow) * (1.0 - smoothstep(0.92, 1.55, sBow));
+
+    // Zone 2: Diverging Kelvin wavelets & trailing parabolic foam crests
+    float kelvinCrestFoam = primaryRoller * (0.44 + 0.54 * smoothstep(0.36, 0.74, froth)) * (0.64 + 0.42 * uWakePower);
+    float echelonCrestFoam = smoothstep(0.30, 0.92, echelonWave) * echelonMask * (0.44 + 0.42 * uWakePower);
+
+    // Zone 3: Tight hull-side boundary shear along parallel cargo holds
+    float hullSpan = smoothstep(0.72, 1.18, sBow) * (1.0 - smoothstep(3.84, 4.02, sBow));
+    float rubW = (0.068 + 0.032 * uWakePower + (warpX + fineWarp) * 0.040) * mobileTight;
+    float hullRubCore = exp(-pow(max(0.0, dOut) / max(0.025, rubW), 2.0))
+                      * hullSpan * smoothstep(-0.02, 0.01, dOut);
+    float hullRubLace = exp(-pow(max(0.0, dOut) / max(0.05, rubW * 2.15), 2.0))
+                      * hullSpan * smoothstep(-0.01, 0.03, dOut);
+    float hullTeal = exp(-pow(max(0.0, dOut) / max(0.02, (0.14 + 0.04 * uWakePower) * mobileTight), 2.0)) * hullSpan;
+
+    // Zone 4: Violent twin-propeller stern cavitation boil
+    float sternStart = smoothstep(-0.08, 0.05, sStern);
+    float sSternPos = max(0.0, sStern);
+    float washHalfW = (0.24 + 0.13 * uPropWash + sSternPos * (0.11 + 0.06 * uPropWash)) * mobileTight;
+    float swirlWarp = (warpX * (0.09 + sSternPos * 0.11) + fineWarp * 0.06) * mobileTight;
+    float jetL = exp(-pow((xB + 0.12 * mobileTight + swirlWarp * 0.7) / max(0.07, washHalfW * 0.65), 2.0));
+    float jetR = exp(-pow((xB - 0.12 * mobileTight + swirlWarp * 0.7) / max(0.07, washHalfW * 0.65), 2.0));
+    float centerJet = exp(-pow((xB + swirlWarp) / max(0.08, washHalfW), 2.0));
+    float sternDecay = exp(-sSternPos * (0.58 - 0.24 * uPropWash));
+    float sternEnv = clamp(centerJet * 0.68 + (jetL + jetR) * 0.44, 0.0, 1.15) * sternStart * sternDecay;
+    float propBoilCore = exp(-pow((xB + swirlWarp * 0.45) / max(0.03, (0.20 + 0.08 * uPropWash) * mobileTight), 2.0))
+                       * exp(-sSternPos * (1.55 - 0.55 * uPropWash)) * sternStart;
+
+    // =========================================================================
+    // D. EMERALD-TURQUOISE SUBSURFACE AERATION (UNDER THE WHITEWATER!)
+    // =========================================================================
+    float tealEnergy = clamp(
+      bowTealCollar * (1.05 + 0.18 * uWakePower) +
+      bowBreakerRoller * 0.72 +
+      bowOuterApron * 0.36 +
+      primaryRoller * 0.52 +
+      hullTeal * (0.68 + 0.28 * uWakePower) +
+      sternEnv * (0.88 + 0.45 * uPropWash),
+      0.0, 1.0
+    );
+    float tealTex = 0.64 + 0.62 * froth + photoBreak * 0.4;
+    float tealMask = clamp(tealEnergy * tealTex * 0.82, 0.0, 0.82);
+    float tGrad = clamp(tealEnergy * 0.85 + (froth - 0.35) * 0.65, 0.0, 1.0);
+    vec3 tealCol = mix(vec3(0.06, 0.24, 0.33), vec3(0.13, 0.41, 0.50), smoothstep(0.0, 0.60, tGrad));
+    tealCol = mix(tealCol, vec3(0.23, 0.55, 0.63), smoothstep(0.55, 1.0, tGrad));
+    oceanCol = mix(oceanCol, tealCol, tealMask);
+
+    // =========================================================================
+    // E. CRISP PHOTOREALISTIC FROTHY WHITEWATER & CELLULAR LACY FOAM
+    // =========================================================================
+    float coreEnergy = clamp(
+      stemBurst * (0.88 + 0.16 * uWakePower) +
+      bowBreakerRoller * (0.86 + 0.20 * uWakePower) +
+      hullRubCore * (0.58 + 0.28 * uWakePower) +
+      propBoilCore * (0.72 + 0.30 * uPropWash),
+      0.0, 1.05
+    );
+    float laceEnergy = clamp(
+      bowOuterApron * (0.78 + 0.22 * uWakePower) +
+      kelvinCrestFoam * 0.92 +
+      echelonCrestFoam * 0.76 +
+      hullRubLace * (0.54 + 0.28 * uWakePower) +
+      sternEnv * (0.72 + 0.34 * uPropWash),
+      0.0, 1.05
+    );
+
+    float porous = 0.66 + 0.34 * smoothstep(0.20, 0.82, microSpray);
+    float foamField = froth * 0.48 + laceWeb * 0.32 + microSpray * 0.28 + photoBreak * 0.18;
+    float coreThresh = 0.86 - clamp(coreEnergy, 0.0, 1.0) * 0.56;
+    float denseFoam = smoothstep(coreThresh - 0.19, coreThresh + 0.20, foamField)
+                    * smoothstep(0.06, 0.34, coreEnergy) * porous;
+
+    float laceField = laceWeb * 0.56 + froth * 0.28 + microSpray * 0.28 + photoBreak * 0.20;
+    float laceThresh = 0.90 - clamp(laceEnergy, 0.0, 1.0) * 0.56;
+    float webFoam = smoothstep(laceThresh - 0.16, laceThresh + 0.18, laceField)
+                  * smoothstep(0.06, 0.30, laceEnergy) * porous;
+
+    float envMax = max(coreEnergy, laceEnergy);
+    float sprayMask = smoothstep(0.56, 0.84, microSpray * (0.50 + 0.76 * froth))
+                    * smoothstep(0.06, 0.38, envMax) * 0.74;
+
+    float foamAlpha = clamp(max(denseFoam * 0.94, max(webFoam * 0.88, sprayMask)), 0.0, 0.95);
+
+    // 3D Frothy Foam Volume Shading (cool slate-teal crevices & sunlit bright white peaks)
+    float foamDepth = clamp(denseFoam * 0.72 + webFoam * 0.42, 0.0, 1.0);
+    vec3 foamRgb = mix(vec3(0.34, 0.56, 0.66), vec3(0.74, 0.85, 0.90), smoothstep(0.08, 0.52, foamDepth * 0.65 + foamBumpLit * 0.45));
+    float crestPeak = clamp(foamDepth * 0.55 + foamBumpLit * 0.52 + (microSpray - 0.45) * 0.25, 0.0, 1.0);
+    foamRgb = mix(foamRgb, vec3(0.96, 0.98, 1.00), smoothstep(0.48, 0.86, crestPeak));
+
+    oceanCol = mix(oceanCol, foamRgb, foamAlpha);
   }
 
-  // Counter-rotating twin-propeller boiling cavitation directly behind rudder!
-  if (distBehindStern > -0.06) {
-    float aftS = max(0.0, distBehindStern);
-    float sJitter = fbm(vec2(rel.x * 7.5, rel.y * 6.5)) * 0.36;
-    float pp0 = fract(uFlowTime * 0.95 + sJitter);
-    float pp1 = fract(uFlowTime * 0.95 + sJitter + 0.5);
-    float pBlend = abs(pp0 * 2.0 - 1.0);
-
-    // Twin swirling vortex currents curling outward & rapidly aft from port/starboard screws
-    float swirlDir = sign(rel.x);
-    vec2 propFlow = vec2(swirlDir * (0.18 + aftS * 0.14), 0.58 + uPropWash * 0.28) + oceanEddy * vec2(0.26, 0.24);
-    vec2 baseP = vec2(rel.x * 2.4, rel.y * 1.9 - uOceanOffset * 4.2);
-    vec2 pUv0 = fract(baseP - propFlow * (pp0 - 0.5) + rippleDisp * 1.5) * 0.48 + vec2(0.01, 0.01);
-    vec2 pUv1 = fract(baseP - propFlow * (pp1 - 0.5) + rippleDisp * 1.5) * 0.48 + vec2(0.51, 0.01);
-
-    vec4 pf = mix(texture2D(uFoamAtlas, pUv0), texture2D(uFoamAtlas, pUv1), pBlend);
-    float washWidth = halfW * (0.60 + 0.36 * uPropWash) + aftS * (0.105 + 0.06 * uPropWash);
-    float centerBand = exp(-pow((absX + oceanEddy.x * (0.04 + aftS * 0.08)) / max(0.018, washWidth), 2.0));
-    float startMask = smoothstep(-0.04, 0.025, distBehindStern);
-    float lengthDecay = exp(-aftS * (1.50 - uPropWash * 0.76));
-
-    float subEnv = centerBand * startMask * lengthDecay;
-    oceanCol = mix(oceanCol, vec3(0.18, 0.54, 0.62), clamp(subEnv * (0.38 + uPropWash * 0.40), 0.0, 0.64));
-
-    float propCore = exp(-pow(absX / max(0.016, halfW * 0.64), 2.0)) * exp(-aftS * 3.6) * startMask;
-    float sternAlpha = clamp(subEnv * pf.a * (1.35 + uPropWash * 0.85) + propCore * (0.58 + uPropWash * 0.44), 0.0, 0.96);
-    if (sternAlpha > wakeAlpha) {
-      wakeAlpha = sternAlpha;
-      wakeRgb = mix(vec3(0.30, 0.66, 0.74), max(pf.rgb, vec3(0.84, 0.94, 0.99)), smoothstep(0.15, 0.62, pf.a + propCore * 0.35));
-    }
-  }
-
-  // Apply living sparkle shimmer to streaming wake & stern boil
-  float wakeSparkle = (fineRipple - 0.45) * 0.28 + (swellWave - 0.5) * 0.16;
-  wakeRgb = clamp(wakeRgb + oceanTint * wakeSparkle, 0.0, 1.0);
-  oceanCol = mix(oceanCol, wakeRgb, wakeAlpha * 0.94);
-
-  // =========================================================================
-  // 3. REAL BREAKING BOW WAVES — 100% PURE 52c9bdb DUAL-PHASE FLOWMAP PHYSICS!
-  //    (ZERO STATIC ANCHOR! Every crest physically parts, curls, boils & shimmers!)
-  // =========================================================================
-  float surgeScale = 1.0 + (uWakePower - 0.58) * 0.24;
-  float collarW = boatWWorld * 2.08 * surgeScale;
-  float collarH = collarW * 0.53636;
-  float bowU = rel.x / collarW + 0.5;
-  float bowV = (distFromBow / collarH) + 0.082;
-
-  if (bowU > -0.10 && bowU < 1.10 && bowV > -0.10 && bowV < 1.10) {
-    vec2 bUv = vec2(bowU, bowV);
-    float bSide = clamp((bowU - 0.5) * 16.0, -1.0, 1.0);
-
-    // 2-octave dynamic curling bow eddies (identical physics DNA to 52c9bdb!)
-    float bn1 = fbm(bUv * vec2(7.5, 9.0) - vec2(bSide * uFlowTime * 0.24, uFlowTime * 1.18));
-    float bn2 = fbm(bUv * vec2(12.5, 14.5) - vec2(-bSide * uFlowTime * 0.18, uFlowTime * 1.75) + vec2(3.7, 9.2));
-    vec2 bEddy = vec2(bn1 - 0.5, bn2 - 0.5);
-
-    // Physical outward bow-parting spread + strong aft current + curling eddies (exact crisp 52c9bdb amplitude!)
-    float bOut = bSide * (0.088 + 0.068 * uWakePower) * smoothstep(0.01, 0.11, abs(bowU - 0.5));
-    float bDown = 0.155 + 0.105 * uWakePower;
-    vec2 bowFlow = vec2(bOut, bDown) + bEddy * vec2(0.085, 0.095);
-
-    // Spatial phase jitter (staggers wave cycles organically across every foam roller — ZERO pulsing!)
-    float bJitter = fbm(bUv * 4.0) * 0.34;
-    float bp0 = fract(uFlowTime * 0.78 + bJitter);
-    float bp1 = fract(uFlowTime * 0.78 + bJitter + 0.5);
-    float bBlend = abs(bp0 * 2.0 - 1.0);
-
-    // Centered dual-phase advection (NO stationary anchor — 100% of every wave pixel moves!)
-    vec2 buv0 = bUv - bowFlow * (bp0 - 0.5) + rippleDisp * 1.5;
-    vec2 buv1 = bUv - bowFlow * (bp1 - 0.5) + rippleDisp * 1.5;
-    vec4 bc0 = sampleClampedCollar(buv0);
-    vec4 bc1 = sampleClampedCollar(buv1);
-    vec4 bSurf = mix(bc0, bc1, bBlend);
-
-    // Traveling crest highlights & sparkling whitewater foam modulation (52c9bdb lines 192-198!)
-    float liveFoam = smoothstep(0.42, 0.85, lumaOf(bSurf.rgb));
-    float bSparkle = (fineRipple - 0.44) * 0.30 * liveFoam + (swellWave - 0.5) * 0.20 + rippleGlint;
-    vec3 surfRgb = clamp(bSurf.rgb * (1.03 + uWakePower * 0.10) + oceanTint * bSparkle, 0.0, 1.0);
-
-    // Dynamic crest surge modulation so the outer wave line visibly breathes & breaks!
-    float dynamicCrest = 0.88 + 0.24 * swellWave + 0.12 * (fineRipple - 0.5);
-    float surfAlpha = clamp(bSurf.a * dynamicCrest * (0.98 + uWakePower * 0.12), 0.0, 1.0);
-    oceanCol = mix(oceanCol, surfRgb, surfAlpha);
-  }
-
-  gl_FragColor = vec4(oceanCol, 1.0);
+  gl_FragColor = vec4(clamp(oceanCol, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -390,10 +492,8 @@ function createSingleWebGL(canvas) {
 
   return {
     canvas, gl, program, vbo,
-    texOcean: null, texBowSurf: null, texFoamAtlas: null,
+    texOcean: null,
     uOcean: gl.getUniformLocation(program, 'uOcean'),
-    uBowSurf: gl.getUniformLocation(program, 'uBowSurf'),
-    uFoamAtlas: gl.getUniformLocation(program, 'uFoamAtlas'),
     uStageRes: gl.getUniformLocation(program, 'uStageRes'),
     uTime: gl.getUniformLocation(program, 'uTime'),
     uOceanOffset: gl.getUniformLocation(program, 'uOceanOffset'),
@@ -406,10 +506,17 @@ function createSingleWebGL(canvas) {
   };
 }
 
-// Smooth value noise for Canvas2D per-pixel dual-phase flowmap LUT (exact 52c9bdb math!)
+// Fast trig-free hash & value noise for procedural lacy foam stamps in Canvas2D
 function jsHash(ix, iy) {
-  const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
-  return n - Math.floor(n);
+  let px = (ix * 123.34) % 1;
+  if (px < 0) px += 1;
+  let py = (iy * 456.21) % 1;
+  if (py < 0) py += 1;
+  const d = px * (px + 45.32) + py * (py + 45.32);
+  px += d;
+  py += d;
+  const r = (px * py) % 1;
+  return r < 0 ? r + 1 : r;
 }
 
 function jsNoise(x, y) {
@@ -426,85 +533,120 @@ function jsNoise(x, y) {
   return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
 }
 
-function jsFbm(x, y) {
-  return (
-    0.58 * jsNoise(x, y) +
-    0.29 * jsNoise(x * 2.03 + 17.1, y * 2.03 + 31.7) +
-    0.13 * jsNoise(x * 4.11 + 5.3, y * 4.11 + 11.9)
-  );
-}
-
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
 
-// =========================================================================
-// TRUE PER-PIXEL DUAL-PHASE FLOWMAP CANVAS 2D ENGINE (EXACT 52c9bdb PHYSICS!)
-// ZERO static bow-surf drawing! Every breaking wave pixel flows, curls, sparkles & ripples!
-// =========================================================================
-function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
-  // 1. Precompute 384x206 per-pixel flowmap buffer for the breaking bow wave (bow-surf-collar.png)
-  const BW = 384;
-  const BH = 206;
-  const bTotal = BW * BH;
+// Bake 8 diverse asymmetric procedural lacy cellular sea-foam & turquoise-aeration stamps (128x128)
+// ZERO circular fog balls, ZERO repeating square photographic tiles!
+function bakeProceduralFoamStamps() {
+  const SIZE = 128;
+  const stamps = [];
 
-  const srcBowC = document.createElement('canvas');
-  srcBowC.width = BW;
-  srcBowC.height = BH;
-  const srcBowCtx = srcBowC.getContext('2d', { willReadFrequently: true });
-  srcBowCtx.drawImage(bowSurfImg, 0, 0, BW, BH);
-  const srcBowPx = srcBowCtx.getImageData(0, 0, BW, BH).data;
+  for (let s = 0; s < 8; s++) {
+    const isTeal = s >= 4;
+    const c = document.createElement('canvas');
+    c.width = SIZE;
+    c.height = SIZE;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(SIZE, SIZE);
+    const data = img.data;
 
-  // Active pixel list (only evaluate pixels near/inside breaking foam — ~2.5x faster!)
-  const bFlowX = new Float32Array(bTotal);
-  const bFlowY = new Float32Array(bTotal);
-  const bJitter = new Float32Array(bTotal);
-  const activeIndices = [];
+    const ox = s * 17.3 + 3.1;
+    const oy = s * 29.7 + 9.4;
+    const ang = s * 1.13;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
 
-  for (let y = 0; y < BH; y++) {
-    const v = y / BH;
-    for (let x = 0; x < BW; x++) {
-      const idx = y * BW + x;
-      const u = x / BW;
-      const dx = u - 0.5;
-      const absDx = Math.abs(dx);
-      const side = dx >= 0 ? 1 : -1;
+    for (let y = 0; y < SIZE; y++) {
+      const ny = (y / (SIZE - 1)) * 2 - 1;
+      for (let x = 0; x < SIZE; x++) {
+        const nx = (x / (SIZE - 1)) * 2 - 1;
+        const rx = nx * ca - ny * sa;
+        const ry = nx * sa + ny * ca;
 
-      const n1 = jsFbm(u * 7.5, v * 9.0) - 0.5;
-      const n2 = jsFbm(u * 12.2 + 3.7, v * 14.0 + 9.2) - 0.5;
+        // Irregular organic domain-warped radial boundary (kills any circular cookie-cutter outline!)
+        const w1 = jsNoise(rx * 2.4 + ox, ry * 2.4 + oy) - 0.5;
+        const w2 = jsNoise(rx * 2.4 + ox + 8.3, ry * 2.4 + oy + 5.1) - 0.5;
+        const wx = rx + w1 * 0.42;
+        const wy = ry + w2 * 0.42;
+        // Asymmetric stretched organic plume radius
+        const rad = Math.hypot(wx * 1.05, wy * 0.88) + w1 * 0.16;
+        const mask = 1 - smoothstep(0.32, 0.94, rad);
+        const p4 = (y * SIZE + x) * 4;
+        if (mask <= 0.004) {
+          data[p4 + 3] = 0;
+          continue;
+        }
 
-      // Exact crisp 52c9bdb hydrodynamic outward bow-parting + aft current + curling eddies!
-      const outPx = (side * 0.095 * smoothstep(0.01, 0.11, absDx) + n1 * 0.085) * BW;
-      const downPx = (0.175 + n2 * 0.095) * BH;
-      bFlowX[idx] = outPx;
-      bFlowY[idx] = downPx;
-      bJitter[idx] = jsFbm(u * 4.0, v * 4.0) * 0.34;
+        // Multi-scale turbulent froth + crisp ridged cellular bubble-net holes!
+        const o1 = jsNoise(wx * 3.8 + ox, wy * 3.8 + oy);
+        const o2 = jsNoise((0.8 * wx - 0.6 * wy) * 8.6 + ox + 11.7 + (o1 - 0.5) * 1.1,
+                           (0.6 * wx + 0.8 * wy) * 8.6 + oy + 23.3 + (o1 - 0.5) * 1.1);
+        const o3 = jsNoise((0.6 * wx + 0.8 * wy) * 18.2 + ox + 37.1 - (o2 - 0.5) * 1.2,
+                           (-0.8 * wx + 0.6 * wy) * 18.2 + oy + 5.9 + (o2 - 0.5) * 1.2);
+        const o4 = jsNoise(wx * 34.0 + ox + 19.4, wy * 34.0 + oy + 41.2);
 
-      // Check if pixel or its flow neighborhood has any visible surf alpha
-      let hasSurf = srcBowPx[idx * 4 + 3] > 2;
-      if (!hasSurf) {
-        const ax0 = Math.max(0, Math.min(BW - 1, Math.round(x - outPx * 0.45)));
-        const ay0 = Math.max(0, Math.min(BH - 1, Math.round(y - downPx * 0.45)));
-        const ax1 = Math.max(0, Math.min(BW - 1, Math.round(x + outPx * 0.45)));
-        const ay1 = Math.max(0, Math.min(BH - 1, Math.round(y + downPx * 0.45)));
-        hasSurf =
-          srcBowPx[(ay0 * BW + ax0) * 4 + 3] > 2 ||
-          srcBowPx[(ay1 * BW + ax1) * 4 + 3] > 2;
+        const lace1 = 1 - Math.abs(2 * o2 - 1);
+        const lace2 = 1 - Math.abs(2 * o3 - 1);
+        const pockets = smoothstep(0.36, 0.78, o2 * 0.55 + o3 * 0.45);
+        let web = (lace1 * lace1 * 0.56 + lace2 * lace2 * 0.44) * (0.45 + 0.82 * o1) + o4 * 0.28;
+        web = web * (0.48 + 0.70 * pockets);
+        const froth = o1 * 0.36 + o2 * 0.28 + o3 * 0.22 + o4 * 0.14;
+
+        if (isTeal) {
+          // Aerated cold-Atlantic emerald-turquoise subsurface swirl
+          const density = smoothstep(0.24, 0.78, froth * 0.75 + web * 0.35) * mask;
+          const alpha = Math.max(0, Math.min(1, density * 0.76));
+          const bright = smoothstep(0.30, 0.85, froth + web * 0.3);
+          data[p4] = Math.round(20 + bright * 46);
+          data[p4 + 1] = Math.round(88 + bright * 74);
+          data[p4 + 2] = Math.round(112 + bright * 68);
+          data[p4 + 3] = Math.round(alpha * 255);
+        } else {
+          // Crisp lacy whitewater foam with dark ocean holes (alpha=0 in pockets!) & 3D directional shading
+          const field = web * 0.58 + froth * 0.34 + o4 * 0.18;
+          const thresh = 0.76 - mask * 0.46;
+          const webA = smoothstep(thresh - 0.11, thresh + 0.13, field) * smoothstep(0.06, 0.36, mask);
+          const sprayA = smoothstep(0.64, 0.86, o4 * (0.55 + 0.65 * froth)) * smoothstep(0.05, 0.32, mask) * 0.58;
+          const alpha = Math.max(0, Math.min(1, Math.max(webA * 0.94, sprayA)));
+          if (alpha <= 0.01) {
+            data[p4 + 3] = 0;
+            continue;
+          }
+          // 3D directional micro-lighting (sunlit upper-right crest vs cool slate-teal underside)
+          const lit = Math.max(0, Math.min(1, 0.46 + (o2 - 0.5) * 0.65 + (o3 - 0.5) * 0.55 + (nx - ny) * 0.16));
+          const peak = smoothstep(0.30, 0.82, alpha * 0.55 + lit * 0.58);
+          data[p4] = Math.round(108 + peak * 139);
+          data[p4 + 1] = Math.round(154 + peak * 98);
+          data[p4 + 2] = Math.round(176 + peak * 79);
+          data[p4 + 3] = Math.round(alpha * 255);
+        }
       }
-      if (hasSurf) activeIndices.push(idx);
     }
+    ctx.putImageData(img, 0, 0);
+    stamps.push(c);
   }
-  const activeLut = new Int32Array(activeIndices);
+  return stamps;
+}
 
-  const bowOutC = document.createElement('canvas');
-  bowOutC.width = BW;
-  bowOutC.height = BH;
-  const bowOutCtx = bowOutC.getContext('2d');
-  const bowOutImg = bowOutCtx.createImageData(BW, BH);
-  const bowOutData = bowOutImg.data;
+// Exact hull half-width profile matching vessel-full-top.png (302x1213)
+function hullHalfWidthAt(tBow, boatW) {
+  const halfW = boatW * 0.422;
+  const bowFrac = Math.max(0, Math.min(1, tBow / 0.272));
+  const bowSmooth = bowFrac * bowFrac * (3 - 2 * bowFrac);
+  const bowShape = bowFrac > 0 ? Math.pow(bowFrac * 0.65 + bowSmooth * 0.35, 0.74) : 0;
+  const sternFrac = Math.max(0, Math.min(1, (0.985 - tBow) / 0.135));
+  const sternShape = 0.41 + 0.59 * (sternFrac > 0 ? Math.pow(sternFrac, 0.55) : 0);
+  return halfW * bowShape * sternShape;
+}
 
-  // Precompute 256x256 tileable living-ocean flowmap buffer so even the dark ocean swirls organically!
+// =========================================================================
+// 100% WATER-SPACE HYDRODYNAMIC CANVAS 2D ENGINE (ZERO PNG STICKERS!)
+// =========================================================================
+function createCanvas2DEngine(oceanImg) {
+  // 1. Precompute 256x256 tileable living-ocean flowmap buffer
   const OW = 256;
   const OH = 256;
   const srcOceanC = document.createElement('canvas');
@@ -522,11 +664,10 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
     for (let x = 0; x < OW; x++) {
       const tx = (x / OW) * Math.PI * 2;
       const idx = y * OW + x;
-      // Seamless periodic swirl field (zero tile seam!)
       const sx = Math.sin(tx * 2 + Math.cos(ty * 2)) * 0.5 + Math.cos(tx * 3 - ty * 2) * 0.35;
       const sy = Math.cos(ty * 2 + Math.sin(tx * 2)) * 0.5 + Math.sin(ty * 3 + tx * 2) * 0.35;
-      oFlowX[idx] = sx * 12.5;
-      oFlowY[idx] = 18.0 + sy * 12.5;
+      oFlowX[idx] = sx * 11.5;
+      oFlowY[idx] = 16.0 + sy * 11.5;
       oJitter[idx] = (Math.sin(tx + ty * 2) * 0.25 + Math.cos(tx * 2 - ty) * 0.25 + 0.5) * 0.32;
     }
   }
@@ -538,33 +679,12 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
   const oceanOutData = oceanOutImg.data;
   let oceanPattern = null;
 
-  function sampleBowBilinear(fx, fy) {
-    if (fx < 0 || fx >= BW - 1 || fy < 0 || fy >= BH - 1) return [0, 0, 0, 0];
-    const x0 = fx | 0;
-    const y0 = fy | 0;
-    const tx = fx - x0;
-    const ty = fy - y0;
-    const itx = 1 - tx;
-    const ity = 1 - ty;
-    const w00 = itx * ity;
-    const w10 = tx * ity;
-    const w01 = itx * ty;
-    const w11 = tx * ty;
-    const p00 = (y0 * BW + x0) * 4;
-    const p10 = p00 + 4;
-    const p01 = p00 + BW * 4;
-    const p11 = p01 + 4;
-    return [
-      srcBowPx[p00] * w00 + srcBowPx[p10] * w10 + srcBowPx[p01] * w01 + srcBowPx[p11] * w11,
-      srcBowPx[p00 + 1] * w00 + srcBowPx[p10 + 1] * w10 + srcBowPx[p01 + 1] * w01 + srcBowPx[p11 + 1] * w11,
-      srcBowPx[p00 + 2] * w00 + srcBowPx[p10 + 2] * w10 + srcBowPx[p01 + 2] * w01 + srcBowPx[p11 + 2] * w11,
-      srcBowPx[p00 + 3] * w00 + srcBowPx[p10 + 3] * w10 + srcBowPx[p01 + 3] * w01 + srcBowPx[p11 + 3] * w11
-    ];
-  }
+  // 2. Bake 8 procedural lacy cellular foam (0..3) & emerald-turquoise aeration (4..7) stamps
+  const stamps = bakeProceduralFoamStamps();
 
   function updateLivingOceanTile(flowTime) {
-    const cyc = flowTime * 0.46;
-    const wShiftY = flowTime * 2.2;
+    const cyc = flowTime * 0.42;
+    const wShiftY = flowTime * 2.0;
     for (let y = 0; y < OH; y++) {
       const row = y * OW;
       const wy = (y / OH) * Math.PI * 4 - wShiftY;
@@ -590,7 +710,7 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
         const sw = Math.sin(wy + (x / OW) * Math.PI * 4) * Math.cos(wy * 0.5 - (x / OW) * Math.PI * 2);
         const mod = sw * 11;
 
-        let r = srcOceanPx[q0] * ib + srcOceanPx[q1] * bl + mod * 0.85;
+        let r = srcOceanPx[q0] * ib + srcOceanPx[q1] * bl + mod * 0.84;
         let g = srcOceanPx[q0 + 1] * ib + srcOceanPx[q1 + 1] * bl + mod * 0.98;
         let b = srcOceanPx[q0 + 2] * ib + srcOceanPx[q1 + 2] * bl + mod * 1.08;
         oceanOutData[p4] = r < 0 ? 0 : r > 255 ? 255 : r;
@@ -602,83 +722,32 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
     oceanOutCtx.putImageData(oceanOutImg, 0, 0);
   }
 
-  function updateFlowingBowSurf(flowTime, wakePower) {
-    const cyc = flowTime * 0.78;
-    const flowScale = 0.85 + wakePower * 0.45;
-    const waveShiftY = flowTime * 2.4;
-    const waveShiftX = flowTime * 0.55;
-
-    for (let i = 0; i < activeLut.length; i++) {
-      const idx = activeLut[i];
-      const y = (idx / BW) | 0;
-      const x = idx - y * BW;
-      const p4 = idx * 4;
-
-      const p0 = (cyc + bJitter[idx]) % 1;
-      const p1 = (p0 + 0.5) % 1;
-      const bl = Math.abs(p0 * 2 - 1);
-      const ib = 1 - bl;
-      const o0 = p0 - 0.5;
-      const o1 = p1 - 0.5;
-
-      const fx = bFlowX[idx] * flowScale;
-      const fy = bFlowY[idx] * flowScale;
-
-      const c0 = sampleBowBilinear(x - fx * o0, y - fy * o0);
-      const c1 = sampleBowBilinear(x - fx * o1, y - fy * o1);
-
-      let a = c0[3] * ib + c1[3] * bl;
-      if (a < 2) {
-        bowOutData[p4 + 3] = 0;
-        continue;
-      }
-
-      // Traveling crest light & foam sparkle shimmer (exact 52c9bdb lines 544-555!)
-      const cxDist = Math.abs(x - BW * 0.5);
-      const wy = y * 0.085 - waveShiftY;
-      const swell = Math.sin(wy * 2.0 + cxDist * 0.065 - waveShiftX) *
-                    Math.cos(wy * 1.2 - (x - BW * 0.5) * 0.042 + waveShiftX * 0.5);
-      const fine = Math.sin(y * 0.24 - flowTime * 5.8 + cxDist * 0.13);
-      const mod = swell * 20 + fine * 14;
-
-      let r = c0[0] * ib + c1[0] * bl + mod * 0.88;
-      let g = c0[1] * ib + c1[1] * bl + mod * 0.98;
-      let b = c0[2] * ib + c1[2] * bl + mod * 1.08;
-      // Soft boundary feather so advected crests never clip cleanly at top/side buffer edges
-      const edgeFade = smoothstep(0.0, 0.10, y / BH) * smoothstep(1.0, 0.88, y / BH)
-                     * smoothstep(0.0, 0.06, x / BW) * smoothstep(1.0, 0.94, x / BW);
-      a = a * edgeFade * (0.94 + swell * 0.14 + wakePower * 0.10);
-
-      bowOutData[p4] = r < 0 ? 0 : r > 255 ? 255 : r;
-      bowOutData[p4 + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
-      bowOutData[p4 + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
-      bowOutData[p4 + 3] = a < 0 ? 0 : a > 255 ? 255 : a;
-    }
-    bowOutCtx.putImageData(bowOutImg, 0, 0);
-  }
-
-  // 2. Streaming photographic lacy sea-foam particles for Kelvin wake, cargo holds & stern boil
-  const MAX_P = 320;
-  const STRIDE = 11;
+  // 3. 100% Water-Space Particle Pool
+  // Stride: [0:x, 1:y, 2:vx, 3:vyTurb, 4:age, 5:life, 6:size0, 7:alpha, 8:rot, 9:vrot, 10:stampIdx, 11:growRate]
+  const MAX_P = 380;
+  const STRIDE = 12;
   const pool = new Float32Array(MAX_P * STRIDE);
   let cursor = 0;
   let emitAcc = 0;
   let seeded = false;
+  let lastStageW = 0;
+  let lastStageH = 0;
   let flowTime2D = 0;
 
-  function spawn(x, y, vx, vy, life, size0, alpha, quadIdx) {
+  function spawn(x, y, vx, vyTurb, life, size0, alpha, stampIdx, growRate, preAge = 0) {
     const b = cursor * STRIDE;
     pool[b] = x;
     pool[b + 1] = y;
     pool[b + 2] = vx;
-    pool[b + 3] = vy;
-    pool[b + 4] = 0.001;
+    pool[b + 3] = vyTurb;
+    pool[b + 4] = preAge > 0 ? preAge : 0.001;
     pool[b + 5] = life;
     pool[b + 6] = size0;
     pool[b + 7] = alpha;
-    pool[b + 8] = (Math.random() - 0.5) * 0.65;
-    pool[b + 9] = (Math.random() - 0.5) * 0.28;
-    pool[b + 10] = quadIdx;
+    pool[b + 8] = Math.random() * Math.PI * 2;
+    pool[b + 9] = (Math.random() - 0.5) * 0.48;
+    pool[b + 10] = stampIdx;
+    pool[b + 11] = growRate;
     cursor = (cursor + 1) % MAX_P;
   }
 
@@ -687,78 +756,116 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
     seeded = false;
   }
 
-  function emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, preAgeFrac = 0) {
+  function emitOneWaveSet(stageW, stageH, boatCx, boatCy, boatW, boatH, phys, waterVy, preAgeFrac = 0) {
     const bowY = boatCy - boatH * 0.492;
-    const sternY = boatCy + boatH * 0.486;
-    const speedPx = 152 * phys.oceanSpeedMul;
-    const halfW = boatW * 0.43;
+    const sternY = boatCy + boatH * 0.492;
+    const mobileTight = stageW < 960 ? 0.78 : 1.0;
 
-    // 1. Streaming Photographic Lacy Kelvin Breakers rolling outward & aft off the flowing bow surf!
-    if (bowY < stageH + 160 && bowY + boatH * 0.42 > -160) {
-      for (const side of [-1, 1]) {
-        const bowT = 0.30 + Math.random() * 0.80;
-        const flareX = halfW * Math.pow(Math.min(1, bowT), 0.72);
-        const spreadVx = side * boatW * (0.10 + phys.wakeIntensity * 0.12 + Math.random() * 0.05);
-        const vy = speedPx * (0.88 + Math.random() * 0.22);
-        const life = 0.92 + phys.wakeIntensity * 0.80 + Math.random() * 0.32;
+    // 1. Bow Stem Splash + Emerald-Turquoise Collar + Outward Breaking Bow Rollers
+    if (bowY < stageH + 140 && bowY + boatH * 0.34 > -140) {
+      // Bow tip froth burst
+      if (Math.random() < 0.75) {
+        const life = 0.55 + Math.random() * 0.32;
         const age = preAgeFrac * life;
-        const sx = boatCx + side * (flareX * 1.06 + boatW * (0.08 + Math.random() * 0.14)) + spreadVx * age;
-        const sy = bowY + bowT * boatH * 0.26 + vy * age;
-        const quadIdx = (side < 0 ? 0 : 1) + (Math.random() > 0.45 ? 2 : 0);
+        const vx = (Math.random() - 0.5) * boatW * 0.24 * mobileTight;
+        const vyT = (Math.random() - 0.3) * 24;
+        const drag = Math.exp(-age * 1.35);
         spawn(
-          sx, sy,
-          spreadVx * (0.84 - preAgeFrac * 0.24),
-          vy,
-          life,
-          boatW * (0.28 + Math.random() * 0.28),
-          (0.56 + phys.wakeIntensity * 0.34) * (0.78 + Math.random() * 0.28),
-          quadIdx
+          boatCx + (Math.random() - 0.5) * boatW * 0.08 + vx * age * (0.5 + 0.5 * drag),
+          bowY + boatH * (0.004 + Math.random() * 0.025) + (waterVy + vyT) * age,
+          vx * drag, vyT, life,
+          boatW * (0.16 + Math.random() * 0.14) * mobileTight,
+          0.74 + phys.wakeIntensity * 0.20,
+          (Math.random() * 4) | 0,
+          1.15, age
         );
-        if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+      }
+
+      for (const side of [-1, 1]) {
+        // Pair each wave set with both an inner emerald-teal sheer parcel AND an outer whitewater roller
+        for (let layer = 0; layer < 2; layer++) {
+          const isTeal = layer === 0;
+          const bowT = 0.025 + Math.random() * 0.255;
+          const flareX = hullHalfWidthAt(bowT, boatW);
+          const offsetOut = isTeal
+            ? boatW * (0.012 + Math.random() * 0.050) * mobileTight
+            : boatW * (0.055 + bowT * 0.34 + Math.random() * 0.072) * mobileTight;
+
+          const vx = side * boatW * (isTeal ? (0.11 + phys.wakeIntensity * 0.10) : (0.17 + phys.wakeIntensity * 0.15 + Math.random() * 0.08)) * mobileTight;
+          const vyT = (Math.random() - 0.25) * 28;
+          const life = (isTeal ? 0.72 : 0.94) + phys.wakeIntensity * 0.48 + Math.random() * 0.30;
+          const age = preAgeFrac * life;
+          const drag = Math.exp(-age * 1.38);
+          const dispX = vx * (1 - drag) / 1.38;
+
+          spawn(
+            boatCx + side * (flareX + offsetOut) + dispX,
+            bowY + bowT * boatH + (waterVy + vyT) * age,
+            vx * drag, vyT, life,
+            boatW * (isTeal ? (0.20 + Math.random() * 0.16) : (0.18 + Math.random() * 0.20)) * mobileTight,
+            isTeal ? (0.56 + phys.wakeIntensity * 0.22) : (0.64 + phys.wakeIntensity * 0.26),
+            isTeal ? (4 + ((Math.random() * 4) | 0)) : ((Math.random() * 4) | 0),
+            isTeal ? 1.02 : 1.40,
+            age
+          );
+        }
       }
     }
 
-    // 2. Crisp Hull-Side Whitewater Spray rushing along the 3 massive cargo holds
-    const visTop = Math.max(bowY + boatH * 0.22, -90);
-    const visBot = Math.min(sternY - boatH * 0.05, stageH + 90);
+    // 2. Tight Hull-Side Boundary Shear along Parallel Cargo Holds
+    const visTop = Math.max(bowY + boatH * 0.26, -80);
+    const visBot = Math.min(sternY - boatH * 0.06, stageH + 80);
     if (visBot > visTop) {
-      const side = Math.random() >= 0.5 ? 1 : -1;
-      const life = 0.62 + Math.random() * 0.36;
-      const age = preAgeFrac * life;
-      const vx = side * boatW * (0.045 + phys.wakeIntensity * 0.055 + Math.random() * 0.025);
-      const vy = speedPx * 0.96;
-      const sy0 = visTop + Math.random() * (visBot - visTop);
-      spawn(
-        boatCx + side * (halfW * 1.04 + boatW * 0.04) + vx * age,
-        sy0 + vy * age,
-        vx, vy, life,
-        boatW * (0.24 + Math.random() * 0.22),
-        0.48 + phys.wakeIntensity * 0.32,
-        side < 0 ? 2 : 3
-      );
-      if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
+      for (let k = 0; k < 2; k++) {
+        const side = k === 0 ? -1 : 1;
+        const sy0 = visTop + Math.random() * (visBot - visTop);
+        const hullT = Math.max(0.24, Math.min(0.96, (sy0 - bowY) / boatH));
+        const edgeX = hullHalfWidthAt(hullT, boatW);
+        const isTeal = Math.random() < 0.38;
+        const life = 0.58 + Math.random() * 0.36;
+        const age = preAgeFrac * life;
+        const vx = side * boatW * (0.048 + phys.wakeIntensity * 0.055 + Math.random() * 0.035) * mobileTight;
+        const vyT = (Math.random() - 0.3) * 26;
+        const drag = Math.exp(-age * 1.4);
+        const dispX = vx * (1 - drag) / 1.4;
+
+        spawn(
+          boatCx + side * (edgeX + boatW * (isTeal ? 0.03 : 0.045) * mobileTight) + dispX,
+          sy0 + (waterVy + vyT) * age,
+          vx * drag, vyT, life,
+          boatW * (0.16 + Math.random() * 0.16) * mobileTight,
+          isTeal ? (0.48 + phys.wakeIntensity * 0.22) : (0.52 + phys.wakeIntensity * 0.28),
+          isTeal ? (4 + ((Math.random() * 4) | 0)) : ((Math.random() * 4) | 0),
+          1.12, age
+        );
+      }
     }
 
-    // 3. Violent Boiling Twin-Propeller Cavitation directly behind rudder!
-    if (sternY < stageH + 280 && sternY > -340) {
-      const propCount = phys.propellerWash > 0.45 ? 5 : 3;
+    // 3. Violent Twin-Propeller Stern Cavitation Boil (continuous turbulent river behind transom!)
+    if (sternY < stageH + 260 && sternY > -360) {
+      const propCount = phys.propellerWash > 0.45 ? 6 : 3;
+      const trailSpan = Math.max(36, waterVy * 0.16 + 28);
       for (let k = 0; k < propCount; k++) {
-        const isCenterCore = k < 2;
-        const rx = (Math.random() - 0.5) * (isCenterCore ? 0.45 : 1.0);
-        const life = 1.05 + phys.propellerWash * 1.10 + Math.random() * 0.35;
+        const isTeal = k % 3 === 0;
+        const twinSide = (k % 2 === 0 ? -1 : 1);
+        const rx = twinSide * (0.07 + Math.random() * 0.15) + (Math.random() - 0.5) * 0.18;
+        const life = 0.95 + phys.propellerWash * 1.05 + Math.random() * 0.36;
         const age = preAgeFrac * life;
-        const trailOffset = isCenterCore ? (Math.random() * 24) : ((k / propCount) * boatW * 0.52);
-        const vx = rx * boatW * (0.048 + phys.propellerWash * 0.085);
-        const vy = speedPx * (0.72 + Math.random() * 0.32);
+        const vx = (rx * boatW * (0.14 + phys.propellerWash * 0.16) + (Math.random() - 0.5) * 24) * mobileTight;
+        const vyT = (24 + phys.propellerWash * 56) * (0.6 + Math.random() * 0.7);
+        const drag = Math.exp(-age * 1.25);
+        const dispX = vx * (1 - drag) / 1.25;
+        const subY = ((k + Math.random()) / propCount) * trailSpan;
+
         spawn(
-          boatCx + rx * boatW * (isCenterCore ? 0.24 : (0.38 + phys.propellerWash * 0.22)) + vx * age,
-          sternY - 12 + trailOffset + Math.random() * 14 + vy * age,
-          vx, vy, life,
-          boatW * (isCenterCore ? (0.30 + Math.random() * 0.24) : (0.36 + Math.random() * 0.36 + phys.propellerWash * 0.20)),
-          (isCenterCore ? 0.72 : (0.58 + phys.propellerWash * 0.38)) * (0.78 + Math.random() * 0.28),
-          (Math.random() * 4) | 0
+          boatCx + rx * boatW * mobileTight + dispX,
+          sternY - 12 + subY + (waterVy + vyT) * age,
+          vx * drag, vyT, life,
+          boatW * (isTeal ? (0.30 + Math.random() * 0.24) : (0.24 + Math.random() * 0.22 + phys.propellerWash * 0.10)) * mobileTight,
+          isTeal ? (0.62 + phys.propellerWash * 0.26) : (0.66 + phys.propellerWash * 0.26),
+          isTeal ? (4 + ((Math.random() * 4) | 0)) : ((Math.random() * 4) | 0),
+          1.38, age
         );
-        if (age > 0) pool[((cursor - 1 + MAX_P) % MAX_P) * STRIDE + 4] = age;
       }
     }
   }
@@ -767,33 +874,29 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
     const dprX = ctx.canvas.width / Math.max(1, stageW);
     const dprY = ctx.canvas.height / Math.max(1, stageH);
 
-    // Real hydrodynamic flow time accelerates seamlessly with vessel speed!
     flowTime2D += dt * (0.85 * phys.oceanSpeedMul);
 
-    if (!seeded) {
+    const tilePx = stageW < 960 ? 520 : 680;
+    // EXACT downward ocean velocity in CSS pixels/sec matching oceanPattern scroll!
+    const waterVy = 0.095 * phys.oceanSpeedMul * tilePx;
+
+    if (!seeded || Math.abs(stageW - lastStageW) > 60 || Math.abs(stageH - lastStageH) > 60) {
       seeded = true;
-      for (let i = 0; i < 58; i++) {
-        emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, i / 58);
+      lastStageW = stageW;
+      lastStageH = stageH;
+      pool.fill(0);
+      for (let i = 0; i < 64; i++) {
+        emitOneWaveSet(stageW, stageH, boatCx, boatCy, boatW, boatH, phys, waterVy, i / 64);
       }
     }
 
-    // Step 1: Update living per-pixel flowmap buffers (ZERO static image!)
     updateLivingOceanTile(flowTime2D);
-    const bowTipY = boatCy - boatH * 0.492;
-    const surgeMul = 1.0 + (phys.wakeIntensity - 0.58) * 0.22;
-    const collarW = boatW * 2.08 * surgeMul;
-    const collarH = collarW * COLLAR_ASPECT;
-    const bowVisible = bowTipY - collarH * 0.15 < stageH + 80 && bowTipY + collarH * 1.1 > -80;
-    if (bowVisible) {
-      updateFlowingBowSurf(flowTime2D, phys.wakeIntensity);
-    }
 
     ctx.save();
     ctx.setTransform(dprX, 0, 0, dprY, 0, 0);
 
-    // 1. Draw living flowmap deep ocean tile
+    // 1. Living swirling deep ocean background
     oceanPattern = ctx.createPattern(oceanOutC, 'repeat');
-    const tilePx = stageW < 960 ? 520 : 680;
     const scale = tilePx / OW;
     const scrollPx = (phys.oceanOffsetY * tilePx) % tilePx;
     if (oceanPattern && typeof DOMMatrix !== 'undefined') {
@@ -806,60 +909,87 @@ function createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg) {
       ctx.fillRect(0, 0, stageW, stageH);
     }
 
-    // 2. Emit & draw streaming photographic lacy sea-foam crests (Kelvin wake, midship & stern!)
-    emitAcc += dt * (34 + phys.propellerWash * 56);
+    // 2. Soft feathered directional hull water shadow cast toward port-aft
+    ctx.save();
+    ctx.translate(boatCx, boatCy);
+    ctx.rotate(phys.rollRad);
+    ctx.shadowColor = 'rgba(2, 9, 17, 0.56)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetX = -boatW * 0.085;
+    ctx.shadowOffsetY = boatW * 0.045;
+    ctx.beginPath();
+    const bowLocalY = -boatH * 0.492;
+    ctx.moveTo(0, bowLocalY + 6);
+    for (let i = 1; i <= 18; i++) {
+      const frac = i / 18;
+      const hw = hullHalfWidthAt(frac * 0.985, boatW) * 0.94;
+      ctx.lineTo(hw, bowLocalY + frac * boatH * 0.985);
+    }
+    for (let i = 18; i >= 1; i--) {
+      const frac = i / 18;
+      const hw = hullHalfWidthAt(frac * 0.985, boatW) * 0.94;
+      ctx.lineTo(-hw, bowLocalY + frac * boatH * 0.985);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(2, 9, 17, 0.46)';
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Emit & advect 100% WATER-SPACE particles (strictly trailing behind sailing hull!)
+    emitAcc += dt * (44 + phys.wakeIntensity * 38 + phys.propellerWash * 36);
     while (emitAcc >= 1) {
       emitAcc -= 1;
-      emitOneWaveSet(stageH, boatCx, boatCy, boatW, boatH, phys, 0);
+      emitOneWaveSet(stageW, stageH, boatCx, boatCy, boatW, boatH, phys, waterVy, 0);
     }
 
-    if (foamAtlasImg) {
-      ctx.save();
+    const dragStep = Math.exp(-dt * 1.35);
+    for (let i = 0; i < MAX_P; i++) {
+      const b = i * STRIDE;
+      const age = pool[b + 4];
+      if (age <= 0) continue;
+      const life = pool[b + 5];
+      const nextAge = age + dt;
+      if (nextAge >= life) {
+        pool[b + 4] = 0;
+        continue;
+      }
+      pool[b + 4] = nextAge;
+      pool[b + 2] *= dragStep;
+      pool[b] += pool[b + 2] * dt;
+      // 100% WATER-SPACE ADVECTION: every particle drifts strictly at exact ocean speed waterVy!
+      pool[b + 1] += (waterVy + pool[b + 3]) * dt;
+      pool[b + 8] += pool[b + 9] * dt;
+    }
+
+    // Two-pass layered draw: Pass 0 = Emerald-Turquoise subsurface aeration, Pass 1 = Crisp lacy whitewater!
+    for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < MAX_P; i++) {
         const b = i * STRIDE;
         const age = pool[b + 4];
         if (age <= 0) continue;
+        const sIdx = pool[b + 10] | 0;
+        const isTeal = sIdx >= 4;
+        if ((pass === 0 && !isTeal) || (pass === 1 && isTeal)) continue;
+
         const life = pool[b + 5];
-        const nextAge = age + dt;
-        if (nextAge >= life) {
-          pool[b + 4] = 0;
-          continue;
-        }
-        pool[b + 4] = nextAge;
-        pool[b] += pool[b + 2] * dt;
-        pool[b + 1] += pool[b + 3] * dt;
-        pool[b + 8] += pool[b + 9] * dt;
-
-        const u = nextAge / life;
-        const fadeIn = Math.min(1, u * 6.5);
-        const fadeOut = Math.pow(1 - u, 1.38);
+        const u = age / life;
+        const fadeIn = Math.min(1, u * 7.5);
+        const fadeOut = Math.pow(1 - u, 1.42);
         const a = Math.min(0.95, pool[b + 7] * fadeIn * fadeOut);
-        if (a < 0.01) continue;
+        if (a < 0.012) continue;
 
-        const sz = pool[b + 6] * (0.78 + u * 1.48);
-        const q = pool[b + 10] | 0;
-        const sx = (q % 2) * 256;
-        const sy = ((q >> 1) & 1) * 256;
+        const px = pool[b];
+        const py = pool[b + 1];
+        const sz = pool[b + 6] * (0.72 + u * pool[b + 11]);
+        if (px + sz < -40 || px - sz > stageW + 40 || py + sz < -40 || py - sz > stageH + 40) continue;
 
         ctx.save();
         ctx.globalAlpha = a;
-        ctx.translate(pool[b], pool[b + 1]);
+        ctx.translate(px, py);
         ctx.rotate(pool[b + 8]);
-        ctx.drawImage(foamAtlasImg, sx, sy, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.drawImage(stamps[sIdx], -sz * 0.5, -sz * 0.5, sz, sz);
         ctx.restore();
       }
-      ctx.restore();
-    }
-
-    // 3. Draw LIVE PER-PIXEL DUAL-PHASE FLOWMAP BREAKING BOW SURF (ZERO static image!)
-    if (bowVisible) {
-      ctx.save();
-      ctx.translate(boatCx, bowTipY);
-      ctx.rotate(phys.rollRad);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(bowOutC, -collarW * 0.5, -collarH * 0.082, collarW, collarH);
-      ctx.restore();
     }
 
     // 4. Interactive touch/click water ripple rings in Canvas2D
@@ -921,8 +1051,6 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
   let ctx2d = null;
   let fallback2d = null;
   let oceanImg = null;
-  let bowSurfImg = null;
-  let foamAtlasImg = null;
   let vesselAspect = 302 / 1213;
 
   function computeVesselLayout(stageW, stageH, phys) {
@@ -962,8 +1090,6 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
     if (webglCtx) {
       try {
         if (webglCtx.texOcean) webglCtx.gl.deleteTexture(webglCtx.texOcean);
-        if (webglCtx.texBowSurf) webglCtx.gl.deleteTexture(webglCtx.texBowSurf);
-        if (webglCtx.texFoamAtlas) webglCtx.gl.deleteTexture(webglCtx.texFoamAtlas);
         webglCtx.gl.deleteBuffer(webglCtx.vbo);
         webglCtx.gl.deleteProgram(webglCtx.program);
       } catch {
@@ -997,7 +1123,7 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
     mountFreshCanvas();
     ctx2d = glCanvas.getContext('2d', { alpha: false });
     if (!ctx2d) return false;
-    if (!fallback2d) fallback2d = createCanvas2DEngine(oceanImg, bowSurfImg, foamAtlasImg);
+    if (!fallback2d) fallback2d = createCanvas2DEngine(oceanImg);
     mode = 'canvas2d';
     resize();
     glCanvas.classList.add('is-ready');
@@ -1032,8 +1158,6 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
       }
       gl.useProgram(webglCtx.program);
       gl.uniform1i(webglCtx.uOcean, 0);
-      gl.uniform1i(webglCtx.uBowSurf, 1);
-      gl.uniform1i(webglCtx.uFoamAtlas, 2);
       gl.uniform2f(webglCtx.uStageRes, stageW, stageH);
       gl.uniform1f(webglCtx.uTime, phys.simTime);
       gl.uniform1f(webglCtx.uOceanOffset, phys.oceanOffsetY);
@@ -1150,15 +1274,11 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
 
   Promise.all([
     loadImage(OCEAN_TILE_SRC),
-    loadImage(VESSEL_IMG_SRC),
-    loadImage(BOW_SURF_SRC),
-    loadImage(FOAM_ATLAS_SRC)
+    loadImage(VESSEL_IMG_SRC)
   ])
-    .then(([oImg, vImg, bImg, fImg]) => {
+    .then(([oImg, vImg]) => {
       if (destroyed) return;
       oceanImg = oImg;
-      bowSurfImg = bImg;
-      foamAtlasImg = fImg;
       if (vImg.naturalWidth && vImg.naturalHeight) {
         vesselAspect = vImg.naturalWidth / vImg.naturalHeight;
       }
@@ -1166,8 +1286,6 @@ export function createOceanRenderer({ stage, oceanLayer, vesselRig, onTelemetry 
       let webglHealthy = false;
       if (mode === 'webgl' && webglCtx) {
         webglCtx.texOcean = uploadTexture(webglCtx.gl, 0, oImg, true, true);
-        webglCtx.texBowSurf = uploadTexture(webglCtx.gl, 1, bImg, false, false);
-        webglCtx.texFoamAtlas = uploadTexture(webglCtx.gl, 2, fImg, true, false);
         ready = true;
         resize();
         drawFrame(performance.now());

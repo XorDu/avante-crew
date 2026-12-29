@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avante-crew-v12';
+const CACHE_NAME = 'avante-crew-v13';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
@@ -7,8 +7,6 @@ const STATIC_ASSETS = [
   './assets/brand/avante-ship-mark.svg',
   './assets/media/ocean-deep-tile.jpg',
   './assets/media/vessel-full-top.png',
-  './assets/media/bow-surf-collar.png',
-  './assets/media/foam-spray-atlas.png',
   './assets/media/ship-horn.mp3',
   './assets/media/avante-logo-intro.svg',
   './assets/media/avante-real-1.jpg',
