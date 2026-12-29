@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avante-crew-v11';
+const CACHE_NAME = 'avante-crew-v12';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
