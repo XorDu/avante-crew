@@ -1,0 +1,18 @@
+{
+  "name": "AVANTE Crew — Cast a Net & Choose",
+  "short_name": "AVANTE Crew",
+  "description": "Plataforma Marítima de Reclutamiento, Cumplimiento INEA/STCW y Gestión de Tripulaciones — AVANTE Bureau Shipping Corporación, C.A.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#FFFFFF",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./assets/brand/avante-ship-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

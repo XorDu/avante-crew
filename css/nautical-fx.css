@@ -1,0 +1,601 @@
+/* ================================================================
+   LIVING-OCEAN WEBGL PARTING EDITORIAL INTRO (#intro-stage)
+   ================================================================ */
+.intro-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: transparent;
+  color: #FFFFFF;
+  overflow: hidden;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.intro-stage.is-parting {
+  pointer-events: none;
+}
+
+.intro-stage.is-hidden {
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Zero-flash pre-paint skip on same-tab reload */
+html.avante-skip-intro #intro-stage {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+html.avante-skip-intro #app-shell[hidden] {
+  display: flex !important;
+}
+
+/* Seamless 50% Living-Ocean Curtains (scrollbar-safe) */
+.wave-curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: #071322;
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+  transition: transform 1.24s cubic-bezier(0.52, 0.08, 0.22, 1);
+  will-change: transform;
+}
+
+.wave-curtain-left {
+  left: 0;
+}
+
+.wave-curtain-right {
+  left: 50%;
+}
+
+/* Instant zero-flash poster/fallback photograph underneath WebGL */
+.ocean-split-img {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  user-select: none;
+  pointer-events: none;
+  transform: scale(1.04);
+  transition: transform 1.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-stage.is-revealed .ocean-split-img {
+  transform: scale(1);
+}
+
+.ocean-split-img-left {
+  left: 0;
+}
+
+.ocean-split-img-right {
+  left: -100%;
+}
+
+/* Synchronized Raw WebGL1 Living-Ocean Canvases */
+.ocean-gl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.55s ease;
+}
+
+.ocean-gl-canvas.is-ready {
+  opacity: 1;
+}
+
+.intro-stage.is-parting .wave-curtain-left {
+  transform: translateX(-100%);
+}
+
+.intro-stage.is-parting .wave-curtain-right {
+  transform: translateX(100%);
+}
+
+/* Controlled Directional Editorial Scrim */
+.intro-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(6, 16, 30, 0.54) 0%, rgba(6, 16, 30, 0.10) 28%, rgba(6, 16, 30, 0.16) 56%, rgba(5, 13, 24, 0.88) 100%),
+    linear-gradient(90deg, rgba(5, 13, 24, 0.72) 0%, rgba(5, 13, 24, 0.24) 46%, rgba(5, 13, 24, 0.04) 100%);
+  transition: opacity 0.42s ease;
+}
+
+.intro-stage.is-parting .intro-scrim,
+.intro-stage.is-parting .intro-hud-top,
+.intro-stage.is-parting .intro-centerpiece,
+.intro-stage.is-parting .intro-hud-bottom,
+.intro-stage.is-parting .intro-split-handle {
+  opacity: 0 !important;
+  transform: translateY(6px);
+  transition: opacity 0.34s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Top Editorial Bar */
+.intro-hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 36px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.intro-brand-logo {
+  width: 176px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 10px rgba(4, 11, 22, 0.45));
+}
+
+.intro-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.intro-plain-btn {
+  padding: 6px 2px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  transition: color 0.18s ease;
+}
+
+.intro-plain-btn:hover {
+  color: #FFFFFF;
+}
+
+/* Precision Centerline Split Handle */
+.intro-split-handle {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.split-hairline {
+  width: 1px;
+  height: 40px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.08));
+}
+
+.split-knob {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: rgba(8, 20, 36, 0.48);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.intro-split-handle:hover .split-knob,
+.intro-split-handle:focus-visible .split-knob {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: #FFFFFF;
+  transform: scale(1.07);
+}
+
+.split-knob svg {
+  width: 15px;
+  height: 15px;
+}
+
+.helm-drag-cue {
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  padding: 3px 10px;
+  background: rgba(6, 16, 30, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+}
+
+/* Asymmetric Bottom-Left Flagship Editorial Block */
+.intro-centerpiece {
+  position: absolute;
+  left: 36px;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  max-width: 580px;
+  text-align: left;
+}
+
+.intro-kicker {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.76);
+  margin-bottom: 10px;
+}
+
+.intro-title {
+  font-family: var(--font-editorial);
+  font-size: clamp(2.45rem, 5vw, 4rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+}
+
+.intro-title em {
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+/* Word-by-word masked editorial headline reveal */
+.intro-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.intro-word {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.intro-subtitle {
+  margin-top: 12px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgba(241, 245, 249, 0.88);
+  max-width: 480px;
+}
+
+.intro-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.btn-intro-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 43px;
+  padding: 10px 22px;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #0A182B;
+  font-size: 13.5px;
+  font-weight: 600;
+  border: 1px solid #FFFFFF;
+  transition: background 0.16s ease, transform 0.14s ease;
+}
+
+.btn-intro-primary:hover {
+  background: #F1F5F9;
+  transform: translateY(-1px);
+}
+
+.btn-intro-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 43px;
+  padding: 10px 18px;
+  border-radius: 6px;
+  background: rgba(6, 16, 30, 0.28);
+  backdrop-filter: blur(4px);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.btn-intro-outline:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+/* Quiet Annual-Report Footer Strip & Ship's-Log Ticker */
+.intro-hud-bottom {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.intro-log-ticker {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.intro-port-footer-sr {
+  display: none;
+}
+
+/* ================================================================
+   CHOREOGRAPHED ~2.0s ENTRANCE SEQUENCE
+   ================================================================ */
+.intro-stage.is-animating-in:not(.is-revealed) .intro-hud-top {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-kicker {
+  opacity: 0;
+  transform: translateY(8px);
+  letter-spacing: 0.18em;
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-word {
+  opacity: 0;
+  transform: translateY(108%);
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-subtitle {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-cta-row {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-split-handle {
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + 10px));
+}
+
+.intro-stage.is-animating-in:not(.is-revealed) .intro-hud-bottom {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.intro-stage.is-revealed .intro-hud-top {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.10s,
+              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.10s;
+}
+
+.intro-stage.is-revealed .intro-kicker {
+  opacity: 1;
+  transform: translateY(0);
+  letter-spacing: 0.11em;
+  transition: opacity 0.55s ease 0.26s,
+              transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.26s,
+              letter-spacing 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.26s;
+}
+
+.intro-stage.is-revealed .intro-word {
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) calc(0.38s + var(--word-i, 0) * 0.075s),
+              opacity 0.52s ease calc(0.38s + var(--word-i, 0) * 0.075s);
+}
+
+.intro-stage.is-revealed .intro-subtitle {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s ease 0.90s,
+              transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.90s;
+}
+
+.intro-stage.is-revealed .intro-cta-row {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s ease 1.12s,
+              transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) 1.12s;
+}
+
+.intro-stage.is-revealed .intro-split-handle {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.65s ease 1.20s,
+              transform 0.72s cubic-bezier(0.22, 1, 0.36, 1) 1.20s;
+}
+
+.intro-stage.is-revealed .intro-hud-bottom {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s ease 1.25s,
+              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.25s;
+}
+
+/* ================================================================
+   MOBILE RESPONSIVE (390x844 Portrait Perfection)
+   ================================================================ */
+@media (max-width: 959px) {
+  .intro-hud-top {
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 14px;
+  }
+
+  .intro-brand-logo {
+    width: 132px;
+  }
+
+  .intro-top-actions {
+    gap: 14px;
+  }
+
+  .intro-plain-btn {
+    font-size: 11.5px;
+  }
+
+  /* Position centerline handle cleanly below bow apex & above bottom editorial block */
+  .intro-split-handle {
+    top: 47%;
+    gap: 6px;
+  }
+
+  .split-hairline {
+    height: 16px;
+  }
+
+  .split-knob {
+    width: 32px;
+    height: 32px;
+  }
+
+  .helm-drag-cue {
+    font-size: 9.5px;
+    padding: 2px 8px;
+  }
+
+  .intro-centerpiece {
+    left: 18px;
+    right: 18px;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+
+  .intro-kicker {
+    font-size: 10px;
+    margin-bottom: 8px;
+  }
+
+  .intro-title {
+    font-size: clamp(2.1rem, 9.2vw, 2.75rem);
+    line-height: 1.03;
+  }
+
+  .intro-subtitle {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .intro-cta-row {
+    margin-top: 16px;
+    gap: 10px;
+  }
+
+  .btn-intro-primary,
+  .btn-intro-outline {
+    min-height: 41px;
+    padding: 9px 15px;
+    font-size: 12.5px;
+  }
+
+  .intro-hud-bottom {
+    left: 18px;
+    right: 18px;
+    padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    font-size: 9.5px;
+  }
+
+  .intro-log-ticker {
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
+
+  #intro-reg-footer {
+    display: none;
+  }
+}
+
+/* ================================================================
+   REDUCED MOTION FALLBACK (Ultra-Slow Subtle CSS Ken Burns)
+   ================================================================ */
+@keyframes introSlowKenBurns {
+  0% {
+    transform: scale(1.0);
+  }
+  50% {
+    transform: scale(1.022);
+  }
+  100% {
+    transform: scale(1.0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocean-gl-canvas {
+    display: none !important;
+  }
+
+  .ocean-split-img {
+    transform: scale(1);
+    animation: introSlowKenBurns 42s ease-in-out infinite;
+  }
+
+  .wave-curtain {
+    transition: opacity 0.25s ease;
+  }
+
+  .intro-stage.is-parting .wave-curtain-left,
+  .intro-stage.is-parting .wave-curtain-right {
+    transform: none;
+    opacity: 0;
+  }
+
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-hud-top,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-kicker,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-word,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-subtitle,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-cta-row,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-split-handle,
+  .intro-stage.is-animating-in:not(.is-revealed) .intro-hud-bottom {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,0 +1,337 @@
+/* ================================================================
+   MOBILE RESPONSIVE (< 960px)
+   Zero horizontal overflow on 360px-430px, >=44px touch targets
+   ================================================================ */
+@media (max-width: 959px) {
+  .nav-rail {
+    display: none;
+  }
+
+  .app-main-col {
+    margin-left: 0;
+    padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 8px) + 12px);
+  }
+
+  .bridge-topbar {
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .mobile-topbar-logo {
+    display: block;
+    width: 108px;
+    height: 26px;
+    object-fit: contain;
+    object-position: left center;
+    flex-shrink: 0;
+  }
+
+  .port-selector-wrap,
+  .readiness-pill,
+  .hide-sm,
+  .desktop-topbar-ctrl {
+    display: none !important;
+  }
+
+  .mobile-account-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 4px 10px 4px 5px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    max-width: 196px;
+    flex-shrink: 0;
+  }
+
+  .mobile-account-btn:hover {
+    background: var(--bg-slate);
+  }
+
+  .mobile-account-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-xs);
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-ink);
+    font-size: 10.5px;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .mobile-account-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100px;
+  }
+
+  .mobile-account-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  /* Mobile Account Bottom Sheet */
+  .account-sheet-root {
+    position: fixed;
+    inset: 0;
+    z-index: 220;
+    background: rgba(10, 24, 43, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .account-sheet-root[hidden] {
+    display: none;
+  }
+
+  .account-sheet {
+    width: 100%;
+    max-width: 520px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-hairline);
+    border-radius: 14px 14px 0 0;
+    box-shadow: var(--shadow-modal);
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    max-height: 88vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .account-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-strong);
+    margin: 0 auto 6px;
+  }
+
+  .account-sheet-profile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--bg-slate);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    margin-bottom: 4px;
+  }
+
+  .account-sheet-row {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .account-sheet-row:hover {
+    background: var(--bg-slate);
+  }
+
+  .account-sheet-row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .account-sheet-row svg {
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .account-sheet-row.is-danger {
+    color: var(--danger);
+    border-color: var(--danger-border);
+    background: var(--danger-bg);
+  }
+
+  .account-sheet-row.is-danger svg {
+    color: var(--danger);
+  }
+
+  .view-root {
+    padding: 14px 14px 24px;
+  }
+
+  .dashboard-masthead,
+  .two-col-grid,
+  .split-workbench,
+  .matrix-grid,
+  .cards-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .dashboard-masthead {
+    padding-bottom: 18px;
+    margin-bottom: 16px;
+  }
+
+  .portal-masthead-inner {
+    padding: 16px;
+  }
+
+  .portal-masthead-inner .view-actions,
+  .view-header .view-actions {
+    width: 100%;
+  }
+
+  .portal-masthead-scrim {
+    background: linear-gradient(180deg, rgba(10, 24, 43, 0.76) 0%, rgba(10, 24, 43, 0.92) 100%);
+  }
+
+  /* Compact 2x2 KPI Strip on 360px-430px phones */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-card {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .kpi-card:nth-child(2n) {
+    border-right: none;
+  }
+
+  .kpi-card:nth-last-child(-n+2) {
+    border-bottom: none;
+  }
+
+  .breakdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn,
+  .pill-tab {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 36px;
+  }
+
+  .candidate-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Bottom-Sheet Modals on Mobile */
+  .modal-root {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-dialog {
+    border-radius: 12px 12px 0 0;
+    border-bottom: none;
+    max-height: 88vh;
+    padding: 16px 14px 24px;
+  }
+
+  .toast-root {
+    left: 12px;
+    right: 12px;
+    top: 62px;
+    max-width: none;
+  }
+
+  /* Sticky Bottom Navigation Dock */
+  .mobile-dock {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    min-height: var(--dock-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .dock-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 6px 2px;
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.1;
+    font-weight: 500;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dock-btn span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+  }
+
+  .dock-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .dock-btn.is-active {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .dock-btn.is-active svg {
+    color: var(--text-primary);
+  }
+
+  .dock-btn.is-active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 2px;
+    background: var(--crimson);
+  }
+}
+
+@media (max-width: 430px) {
+  .mobile-account-label {
+    max-width: 82px;
+  }
+}
