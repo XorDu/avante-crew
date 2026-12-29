@@ -1,12 +1,13 @@
-const CACHE_NAME = 'avante-crew-v8';
+const CACHE_NAME = 'avante-crew-v9';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
   './assets/brand/avante-logo.svg',
   './assets/brand/avante-logo-dark.svg',
   './assets/brand/avante-ship-mark.svg',
-  './assets/media/ocean-bow-split.jpg',
-  './assets/media/ocean-bow-mask.png',
+  './assets/media/ocean-deep-tile.jpg',
+  './assets/media/vessel-full-top.png',
+  './assets/media/ship-horn.mp3',
   './assets/media/avante-logo-intro.svg',
   './assets/media/avante-real-1.jpg',
   './assets/media/avante-real-2.jpg',
@@ -44,6 +45,8 @@ const STATIC_ASSETS = [
   './js/state.js',
   './js/nautical-scene.js',
   './js/intro/oceanRenderer.js',
+  './js/intro/vesselPhysics.js',
+  './js/intro/nauticalAudio.js',
   './js/app.js',
   './js/components/gauge.js',
   './js/components/modal.js',
